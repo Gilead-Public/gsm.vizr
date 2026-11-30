@@ -1,5 +1,9 @@
 # gsm.vizr
 
+<!-- badges: start -->
+[![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
+<!-- badges: end -->
+
 An htmlwidgets interface to the [gsm.viz](https://github.com/Gilead-Public/gsm.viz)
 JavaScript library's generic `bars` and `facetBars` renderers. It provides spec
 construction and validation, a stable R-to-JavaScript serialization contract,
@@ -42,8 +46,10 @@ source of truth for what each key does. `bars_spec()` validates in R using the
 same messages as gsm.viz's own validator, so a malformed spec fails before it
 reaches a browser.
 
-See `vignette("gsm-vizr")` for the event contract, the Shiny proxy verbs, and
-how to drive a chart from a report that has no Shiny session.
+See `vignette("gsm.vizr")` to get started, and the
+[Events and Shiny](https://gilead-public.github.io/gsm.vizr/articles/shiny.html)
+article for the event contract, the Shiny proxy verbs, and how to drive a chart
+from a report that has no Shiny session.
 
 ## For package authors
 

@@ -40,7 +40,7 @@ Imports:
     rlang,
     tidyr
 Remotes: 
-    gsm.core=Gilead-Public/gsm.core@a9750971fc24c1aae34046407a2ff7f765a5c583
+    gsm.core=Gilead-Public/gsm.core@5d6051833474ceec5b5ef8efd839588770281aa9
 VignetteBuilder: knitr
 URL: https://github.com/Gilead-Public/gsm.vizr, https://gilead-public.github.io/gsm.vizr/
 BugReports: https://github.com/Gilead-Public/gsm.vizr/issues

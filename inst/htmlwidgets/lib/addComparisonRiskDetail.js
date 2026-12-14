@@ -27,6 +27,13 @@ const addComparisonRiskDetail = function (el, input) {
         }
     });
 
+    const totals = {};
+    input.dfResults.forEach((result) => {
+        if (result.MetricID === comparisonMetric) {
+            totals[result.GroupID] = result.Denominator;
+        }
+    });
+
     const metricLabels = {};
     (input.dfMetrics || []).forEach((metric) => {
         metricLabels[metric.MetricID] = metric.Abbreviation || metric.Metric || metric.MetricID;
@@ -199,27 +206,33 @@ const addComparisonRiskDetail = function (el, input) {
             cell.setAttribute('role', 'button');
             cell.setAttribute('aria-expanded', String(selectedGroup === datum.GroupID));
         });
-        if (!dateWindowMode) return;
         el.querySelectorAll('td.group-overview--metric').forEach((cell) => {
             const datum = cell.__data__;
             const row = datum && (detailByGroup[datum.GroupID] || []).find((item) => item.MetricID === datum.MetricID);
-            // The flag comes from the cell's own results row, so a flagged KRI
-            // without score detail is still marked as not addressed.
-            gsmKriCellMarks.drawMark(cell, controls && controls.state.actions
-                ? gsmKriCellMarks.markState(row, datum && datum.Flag, Boolean(row && isRecent(row)))
-                : null);
+            if (dateWindowMode) {
+                // The flag comes from the cell's own results row, so a flagged KRI
+                // without score detail is still marked as not addressed.
+                gsmKriCellMarks.drawMark(cell, controls.state.actions
+                    ? gsmKriCellMarks.markState(row, datum && datum.Flag, Boolean(row && isRecent(row)))
+                    : null);
+            }
+            gsmKriCellMarks.drawPoints(cell, row && row.EffectiveWeight,
+                controls && controls.state.points ? controls.state.mode : null);
             if (row) {
-                const action = latestActionText(row);
-                cell.title = [datum.tooltipContent, action].filter(Boolean).join('\n');
-                cell.setAttribute('aria-description', action);
+                const action = dateWindowMode ? latestActionText(row) : '';
+                const points = gsmKriCellMarks.pointsText(row.Weight, row.EffectiveWeight,
+                    totals[datum.GroupID], input.strComparisonRiskLabel);
+                cell.title = [datum.tooltipContent, action, points].filter(Boolean).join('\n');
+                if (action) cell.setAttribute('aria-description', action);
             }
         });
     };
 
-    if (dateWindowMode) {
+    const hasPoints = detail.some((row) => !isMissing(row.EffectiveWeight));
+    if (dateWindowMode || hasPoints) {
         controls = gsmKriCellMarks.controls({
-            hasActions: true,
-            hasPoints: false,
+            hasActions: dateWindowMode,
+            hasPoints,
             label: input.strComparisonRiskLabel,
             onChange: () => refresh(false)
         });
@@ -267,7 +280,10 @@ const addComparisonRiskDetail = function (el, input) {
 
     return () => {
         observer.disconnect();
-        el.querySelectorAll('svg.gsm-action-mark').forEach((mark) => mark.remove());
+        el.querySelectorAll('td.group-overview--metric').forEach((cell) => {
+            gsmKriCellMarks.drawMark(cell, null);
+            gsmKriCellMarks.drawPoints(cell, null, null);
+        });
         el.removeEventListener('click', toggleDetail);
         el.removeEventListener('keydown', keyboardDetail);
         el.removeEventListener('click', beforeSort, true);

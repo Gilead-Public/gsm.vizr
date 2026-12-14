@@ -208,17 +208,15 @@ test('GroupOverview frames the table in a scroll region without a comparison sco
   await expect(overview.locator('.group-overview--scroll')).toHaveCount(1);
 });
 
-test('90-day action marks show the state of the specific site KRI without score controls (#17)', async ({ page }) => {
+test('90-day action marks show the state of the specific site KRI with the points controls (#17)', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(ISOLATED);
   const source = fs.readFileSync(path.resolve(
     __dirname, '../../inst/htmlwidgets/lib/addComparisonRiskDetail.js'
   ), 'utf8');
-  // A fixture rendered before the module existed does not carry it yet.
-  if (await page.evaluate(() => typeof gsmKriCellMarks === 'undefined')) {
-    await page.addScriptTag({ path: path.resolve(__dirname, '../../inst/htmlwidgets/lib/kriCellMarks.js') });
-  }
+  // The module comes from the widget's own dependency, not from the test.
+  expect(await page.evaluate(() => typeof gsmKriCellMarks)).toBe('object');
   await page.evaluate((script) => {
     const host = document.createElement('div');
     host.id = 'action-window-overview';
@@ -338,12 +336,13 @@ test('90-day action marks show the state of the specific site KRI without score 
   const values = () => overview.locator('td.group-overview--comparisonRiskScore')
     .evaluateAll((cells) => Object.fromEntries(cells.map((cell) => [cell.__data__.GroupID, cell.textContent])));
   await expect(overview.getByRole('spinbutton', { name: 'Action window (days)' })).toHaveCount(0);
-  await expect(overview.getByRole('checkbox')).toHaveCount(1);
+  await expect(overview.getByRole('checkbox')).toHaveCount(2);
   await expect(overview.getByRole('button', { name: 'Download CSV' })).toHaveCount(0);
   const legend = overview.getByRole('list', { name: 'KRI cell legend' });
   await expect(legend).toBeVisible();
-  expect(await legend.getByRole('listitem').allTextContents())
+  expect((await legend.getByRole('listitem').allTextContents()).slice(0, 4))
     .toEqual(['Closed action', 'Open action', 'No action needed', 'Not addressed in 90 days']);
+  await expect(legend.getByRole('listitem').last()).toContainText('Points added to Review Priority Score');
   const highlightToggle = overview.getByRole('checkbox', { name: 'Show actions within 90 days' });
   await expect(highlightToggle).toBeChecked();
   expect(await values()).toEqual({ '1001': '50', '1002': '75' });
@@ -364,7 +363,7 @@ test('90-day action marks show the state of the specific site KRI without score 
   await expect(overview.locator('.group-overview--recent-action')).toHaveCount(0);
   await expect(overview.locator('td.group-overview--metric')
     .filter({ has: page.locator('svg.gsm-action-mark[data-action-state="closed"]') }))
-    .toHaveAttribute('title', /^Score: 1\nKRI 1: 0\.50\nEvents: 1\nParticipants: 2\nLatest action: Closed Action\. Last addressed: 2026-10-15\. Days ago: 20\.$/);
+    .toHaveAttribute('title', /^Score: 1\nKRI 1: 0\.50\nEvents: 1\nParticipants: 2\nLatest action: Closed Action\. Last addressed: 2026-10-15\. Days ago: 20\.\nExcluded from Review Priority Score \(would add 4 of 8 points\)$/);
   const recentCells = ['1001:Analysis_kri0001', '1001:Analysis_kri0003', '1002:Analysis_kri0001', '1002:Analysis_kri0002'];
   const actionStyles = () => overview.locator('td.group-overview--metric').evaluateAll((cells, keys) =>
     Object.fromEntries(cells
@@ -372,7 +371,7 @@ test('90-day action marks show the state of the specific site KRI without score 
       .filter(([key]) => keys.includes(key))
       .map(([key, cell]) => [key, {
         mark: cell.querySelector('svg.gsm-action-mark')?.getAttribute('data-action-state'),
-        hover: cell.title.split('\n').at(-1),
+        hover: cell.title.split('\n').find((line) => line.startsWith('Latest action')),
         accessible: cell.getAttribute('aria-description') }])), recentCells);
   const expectedActionStyles = {
     '1001:Analysis_kri0001': { mark: 'closed',
@@ -419,7 +418,7 @@ test('90-day action marks show the state of the specific site KRI without score 
       const values = [...row.children].map((cell) => cell.textContent);
       const cell = [...row.closest('tbody').querySelectorAll('td.group-overview--metric')].find((candidate) =>
         candidate.__data__.GroupID === '1001' && candidate.__data__.MetricID === row.dataset.metricId);
-      return cell && cell.title.split('\n').at(-1) === `Latest action: ${values[2]}. Last addressed: ${values[3]}. Days ago: ${values[4]}.`;
+      return cell && cell.title.split('\n').find((line) => line.startsWith('Latest action')) === `Latest action: ${values[2]}. Last addressed: ${values[3]}. Days ago: ${values[4]}.`;
     })
   )).toBe(true);
   await expect(overview.locator('td.group-overview--metric')).toHaveCount(14);

@@ -25,12 +25,14 @@ const gsmKriCellMarks = (function () {
     ];
     // Literal colours: the reports that load this script define no CSS tokens.
     const CSS = `
-td:has(> svg.gsm-action-mark), td:has(> .gsm-points-number), td.gsm-points { position: relative; }
+td.gsm-cell-marked, td.gsm-points { position: relative; }
 /* No offsets: the mark keeps its static place right after the flag icon and is nudged up onto its corner. */
 svg.gsm-action-mark { position: absolute; width: 9px; height: 9px; margin: -4px 0 0 -3px; overflow: visible; pointer-events: none; }
 td.gsm-points::before { content: ""; position: absolute; inset: 2px; border-radius: 5px; background: var(--gsm-points-color); }
 /* keeps the icon above the tile; the mark is also a direct svg child and must stay absolute */
-td.gsm-points > svg:not(.gsm-action-mark) { position: relative; }
+td.gsm-points > svg:not(.gsm-action-mark) { position: relative;
+  /* White halo keeps the amber icon as readable on the darkest tile as on white. */
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 .5px #fff); }
 .gsm-points-number { position: absolute; right: 2px; bottom: 1px; font-size: 9px; line-height: 1; color: ${INK}; }
 .group-overview--action-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 0; }
 .group-overview--action-controls label { max-width: 100%; min-width: 0; }
@@ -49,6 +51,14 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative; }
         style.textContent = CSS;
         document.head.appendChild(style);
     };
+
+    // One class says "this cell holds a mark or points", so the CSS needs no :has().
+    const syncMarked = (cell) => cell.classList.toggle('gsm-cell-marked', Boolean(
+        cell.querySelector(':scope > svg.gsm-action-mark, :scope > .gsm-points-number') ||
+        cell.classList.contains('gsm-points')));
+
+    // 'NA', '', null and undefined all mean no label.
+    const scoreLabel = (label) => label && label !== 'NA' ? label : DEFAULT_LABEL;
 
     const markSvg = (state) => {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -95,6 +105,7 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative; }
             const current = cell.querySelector(':scope > svg.gsm-action-mark');
             if (!SHAPES[state]) {
                 if (current) current.remove();
+                syncMarked(cell);
                 return;
             }
             // Leaves an unchanged mark alone so a redraw does not churn the DOM.
@@ -103,6 +114,7 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative; }
             mark.classList.add('gsm-action-mark');
             if (current) current.replaceWith(mark);
             else cell.appendChild(mark);
+            syncMarked(cell);
         },
 
         toNumber,
@@ -117,7 +129,7 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative; }
             const denominator = toNumber(total);
             const of = denominator !== null && denominator > 0 ? ` of ${formatPoints(denominator)}` : '';
             return added === 0
-                ? `Excluded from ${label || DEFAULT_LABEL} (would add ${formatPoints(max)}${of} points)`
+                ? `Excluded from ${scoreLabel(label)} (would add ${formatPoints(max)}${of} points)`
                 : `Adds ${formatPoints(added)}${of} points`;
         },
 
@@ -140,11 +152,12 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative; }
                 span.textContent = text;
                 cell.appendChild(span);
             }
+            syncMarked(cell);
         },
 
         controls({ hasActions, hasPoints, label, onChange }) {
             injectCss();
-            const scoreLabel = label && label !== 'NA' ? label : DEFAULT_LABEL;
+            const name = scoreLabel(label);
             const state = { actions: true, points: true, mode: 'shade' };
             const element = document.createElement('div');
             element.className = 'group-overview--action-controls';
@@ -172,7 +185,7 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative; }
             const buttons = [];
             if (hasActions) checkbox('Show actions within 90 days', 'actions');
             if (hasPoints) {
-                checkbox(`Show points in ${scoreLabel}`, 'points');
+                checkbox(`Show points in ${name}`, 'points');
                 const group = document.createElement('div');
                 group.className = 'gsm-points-switch';
                 group.setAttribute('role', 'group');
@@ -216,7 +229,7 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative; }
                         sample.className = 'gsm-points-number-sample';
                         sample.textContent = '8';
                     }
-                    items.push(item(`Points added to ${scoreLabel} `, sample));
+                    items.push(item(`Points added to ${name} `, sample));
                 }
                 legend.replaceChildren(...items);
             };

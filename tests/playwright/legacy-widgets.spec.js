@@ -198,6 +198,16 @@ test('GroupOverview keeps its original columns when comparison score is absent',
   ).toHaveCount(0);
 });
 
+test('GroupOverview frames the table in a scroll region without a comparison score (#17)', async ({ page }) => {
+  await page.goto(ISOLATED);
+
+  const overview = page.locator('#page-group-overview-baseline');
+  const frame = overview.getByRole('region', { name: 'Site overview table' });
+  await expect(frame).toHaveClass('group-overview--scroll');
+  await expect(frame.locator(':scope > table.group-overview')).toBeVisible();
+  await expect(overview.locator('.group-overview--scroll')).toHaveCount(1);
+});
+
 test('90-day action borders mark only the specific site KRI without score controls', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -303,6 +313,16 @@ test('90-day action borders mark only the specific site KRI without score contro
     }, ['1001', '1002'].map((GroupID) => ({
       GroupID, GroupLevel: 'Site', Param: 'InvestigatorLastName', Value: GroupID
     })), metrics);
+    // Frame the table as Widget_GroupOverview does before attaching the detail.
+    const table = host.querySelector('table.group-overview');
+    const frame = document.createElement('div');
+    frame.className = 'group-overview--scroll';
+    frame.style.cssText = 'max-width: 100%; overflow-x: auto;';
+    frame.tabIndex = 0;
+    frame.setAttribute('role', 'region');
+    frame.setAttribute('aria-label', 'Site overview table');
+    table.before(frame);
+    frame.appendChild(table);
     const attach = new Function(`${script}\nreturn addComparisonRiskDetail;`)();
     window.actionBorderBackgrounds = [...host.querySelectorAll('td.group-overview--metric')]
       .map((cell) => [cell.__data__.GroupID, cell.__data__.MetricID, getComputedStyle(cell).backgroundColor]).sort();
@@ -437,7 +457,7 @@ test('90-day action borders mark only the specific site KRI without score contro
     [...controls.children].every((control) => control.getBoundingClientRect().right <= controls.getBoundingClientRect().right + 1)
   )).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const scrollRegion = overview.getByRole('region', { name: 'Site Risk Score and Review Priority Score' });
+  const scrollRegion = overview.getByRole('region', { name: 'Site overview table' });
   expect(await scrollRegion.evaluate((region) => region.scrollWidth > region.clientWidth)).toBe(true);
   await scrollRegion.evaluate((region) => { region.scrollLeft = region.scrollWidth; });
   await expect(overview.locator('td.group-overview--recent-action').first()).toBeInViewport();

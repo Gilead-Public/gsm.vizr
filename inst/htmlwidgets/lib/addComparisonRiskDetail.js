@@ -43,7 +43,6 @@ const addComparisonRiskDetail = function (el, input) {
     let highlightRecentActions = true;
     let selectedGroup = null;
     let controls = null;
-    let tableScroll = null;
     const highlightStyle = document.createElement('style');
     highlightStyle.textContent = '.group-overview--recent-action { background-color: var(--gsm-action-fill) !important; box-shadow: inset 0 0 0 3px var(--gsm-action-border) !important; }';
     el.appendChild(highlightStyle);
@@ -310,15 +309,7 @@ const addComparisonRiskDetail = function (el, input) {
         });
         controls.appendChild(legend);
         const table = el.querySelector('table.group-overview');
-        tableScroll = document.createElement('div');
-        tableScroll.className = 'group-overview--comparison-scroll';
-        tableScroll.style.cssText = 'max-width: 100%; overflow-x: auto;';
-        tableScroll.tabIndex = 0;
-        tableScroll.setAttribute('role', 'region');
-        tableScroll.setAttribute('aria-label', `Site Risk Score and ${input.strComparisonRiskLabel || 'Adjusted Risk Score'}`);
-        table.before(tableScroll);
-        tableScroll.appendChild(table);
-        el.insertBefore(controls, tableScroll);
+        table.closest('.group-overview--scroll').before(controls);
     }
     return () => {
         observer.disconnect();
@@ -332,6 +323,5 @@ const addComparisonRiskDetail = function (el, input) {
         el.removeEventListener('keydown', keyboardDetail);
         el.removeEventListener('click', beforeSort, true);
         if (controls) controls.remove();
-        if (tableScroll) tableScroll.replaceWith(...tableScroll.childNodes);
     };
 };

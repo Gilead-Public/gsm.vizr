@@ -25,7 +25,7 @@ html_dependency_gsm_viz <- function() {
 #'
 #' For custom widgets that draw a group overview table: declare this
 #' dependency to load the action marks and score points used by
-#' `Widget_GroupOverview()`. Loading it defines `window.gsmKriCellMarks`. Name
+#' `Widget_GroupOverview()`. Loading it defines the global `gsmKriCellMarks`. Name
 #' and version match the widget's own entry, so a page with both loads the
 #' script once.
 #' @return An [htmltools::htmlDependency()].

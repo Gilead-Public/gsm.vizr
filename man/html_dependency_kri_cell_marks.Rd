@@ -12,7 +12,7 @@ An \code{\link[htmltools:htmlDependency]{htmltools::htmlDependency()}}.
 \description{
 For custom widgets that draw a group overview table: declare this
 dependency to load the action marks and score points used by
-\code{Widget_GroupOverview()}. Loading it defines \code{window.gsmKriCellMarks}. Name
+\code{Widget_GroupOverview()}. Loading it defines the global \code{gsmKriCellMarks}. Name
 and version match the widget's own entry, so a page with both loads the
 script once.
 }

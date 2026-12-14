@@ -446,6 +446,33 @@ test('the subset filter leads the controls row and filtering keeps marks (#17)',
   expect(errors).toEqual([]);
 });
 
+async function expectNumbersWithoutMarks(overview) {
+  expect(await overview.locator('span.gsm-points-number').count()).toBeGreaterThan(0);
+  await expect(overview.locator('svg.gsm-action-mark')).toHaveCount(0);
+  await expect(overview.getByRole('checkbox', { name: 'Show actions within 90 days' })).not.toBeChecked();
+  await expect(overview.getByRole('checkbox', { name: 'Show points in Adjusted Risk Score' })).toBeChecked();
+  await expect(overview.getByRole('button', { name: 'Numbers' })).toHaveAttribute('aria-pressed', 'true');
+}
+
+test('Numbers mode and unchecked actions survive a column sort (#17)', async ({ page }) => {
+  const { overview, errors } = await renderOverview(page, true, { second: true });
+  await overview.getByRole('button', { name: 'Numbers' }).click();
+  await overview.getByRole('checkbox', { name: 'Show actions within 90 days' }).uncheck();
+  await sortAndSettle(page, overview, 'KRI0004');
+  await expectNumbersWithoutMarks(overview);
+  expect(errors).toEqual([]);
+});
+
+test('Numbers mode and unchecked actions survive a subset change (#17)', async ({ page }) => {
+  const { overview, errors } = await renderOverview(page, true, { second: true });
+  await overview.getByRole('button', { name: 'Numbers' }).click();
+  await overview.getByRole('checkbox', { name: 'Show actions within 90 days' }).uncheck();
+  await overview.locator('.group-overview--action-controls select').selectOption('red/amber');
+  await expect(overview.locator('tbody tr')).toHaveCount(1);
+  await expectNumbersWithoutMarks(overview);
+  expect(errors).toEqual([]);
+});
+
 test('without detail the subset filter stays outside any controls row (#17)', async ({ page }) => {
   const { overview } = await renderOverview(page, true, { second: true, bare: true });
   await expect(overview.locator('.group-overview--action-controls')).toHaveCount(0);

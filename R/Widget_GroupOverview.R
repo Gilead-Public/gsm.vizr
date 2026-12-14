@@ -28,17 +28,21 @@
 #'   each counts toward the score. Ignored when the second metric is absent
 #'   from `dfResults`. Default: NULL.
 #'   Dated detail with `ActionWindowDays`, `DaysSinceAction`,
-#'   and `LastActionedDate` adds a pale state-colored background tint to each site/KRI
-#'   cell with an action recorded 0 through 90 days before the assessment date.
-#'   Closed Action uses pale green, Open Action pale red, and other/previous states pale grey.
-#'   A 3px inset border uses bright green for Closed, bright red for Open,
-#'   and dark grey otherwise, without changing cell dimensions.
+#'   and `LastActionedDate` adds a small navy mark at the upper right of the
+#'   flag icon of each site/KRI cell with an action recorded 0 through 90 days
+#'   before the assessment date: a solid disc with a tick for Closed action, a
+#'   ring with a centre dot for Open action or any other recent state, and a
+#'   ring with a diagonal strike for No action needed. A flagged cell with no
+#'   action in that window gets a dotted ring ("Not addressed in 90 days").
+#'   A legend shows these four labels.
 #'   The original KRI hover details are retained; only the final action line
 #'   shows the same latest state, date, and age as the dropdown. This recency indicator is
 #'   independent of decision coverage and does not imply risk resolution.
-#'   A single "Highlight actions within 90 days" checkbox, on by default,
-#'   toggles the border and tint, restoring the original styling when off.
-#'   A legend beside it shows the Closed Action, Open Action, and No Action colors.
+#'   A "Show actions within 90 days" checkbox, on by default, toggles the
+#'   marks. With `Weight` and `EffectiveWeight`, flagged cells are also shaded
+#'   by the points they add to the second risk score, from light (1) to dark
+#'   (32+). A "Show points in" checkbox (naming the score column) and a Shading/Numbers
+#'   switch control this display, and the tooltip states "Adds N of M points".
 #'   All matrix cells remain visible. The expanded breakdown includes KRIs
 #'   flagged or actioned in any snapshot within the inclusive 90-day history,
 #'   including findings that are now green and historical-only results.
@@ -46,7 +50,7 @@
 #'   action recency. Items with neither recent evidence are omitted.
 #'   There are no window, hide, or score-exclusion controls; reported scores,
 #'   flag colors, and contribution fields are never changed by the widget.
-#'   Highlighting survives sorting and redraws. The dated breakdown has six columns:
+#'   Marks and shading survive sorting and redraws. The dated breakdown has six columns:
 #'   KRI, Flag, Action state, Last Addressed, Days Ago, and Counted. Its Flag is
 #'   the latest flagged value in the window, or the reviewed flag for a recent
 #'   action; the main matrix keeps the current flag. Counted reflects the

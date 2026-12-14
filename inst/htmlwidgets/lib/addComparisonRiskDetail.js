@@ -49,6 +49,7 @@ const addComparisonRiskDetail = function (el, input) {
     const windowDays = 90;
     let selectedGroup = null;
     let controls = null;
+    let subset = null;
     const isRecent = (row) => dateWindowMode && !isMissing(row.LastActionedDate) &&
         !isMissing(row.DaysSinceAction) &&
         Number.isFinite(Number(row.DaysSinceAction)) &&
@@ -238,6 +239,9 @@ const addComparisonRiskDetail = function (el, input) {
         });
         const frame = el.querySelector('.group-overview--scroll');
         if (frame) frame.before(controls.element);
+        // Shares the controls row to save a line of height; cleanup puts it back.
+        subset = el.querySelector(':scope > .group-overview--subset');
+        if (subset) controls.element.prepend(subset);
     }
 
     const refresh = (rebuildDetail) => {
@@ -287,6 +291,7 @@ const addComparisonRiskDetail = function (el, input) {
         el.removeEventListener('click', toggleDetail);
         el.removeEventListener('keydown', keyboardDetail);
         el.removeEventListener('click', beforeSort, true);
+        if (subset) el.prepend(subset);
         if (controls) controls.element.remove();
     };
 };

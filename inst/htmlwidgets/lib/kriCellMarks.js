@@ -34,9 +34,9 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative;
   /* White halo keeps the amber icon as readable on the darkest tile as on white. */
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 .5px #fff); }
 .gsm-points-number { position: absolute; right: 2px; bottom: 1px; font-size: 9px; line-height: 1; color: ${INK}; }
-.group-overview--action-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 0; }
+.group-overview--action-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; margin: 2px 0; }
 .group-overview--action-controls label { max-width: 100%; min-width: 0; }
-.group-overview--action-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.group-overview--action-legend { display: flex; flex: 0 0 100%; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; }
 .group-overview--action-legend [role="listitem"] { display: inline-flex; align-items: center; gap: 4px; }
 .group-overview--action-legend svg { width: 12px; height: 12px; }
 .gsm-points-ramp { display: inline-block; width: 48px; height: 10px; border-radius: 3px;

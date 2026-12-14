@@ -75,7 +75,7 @@ async function renderOverview(page, dated = true, options = {}) {
     host.id = 'overview';
     document.body.replaceChildren(host);
     const input = {
-      dfResults: data.results, dfMetrics: data.metrics, dfComparisonRiskDetail: data.detail,
+      dfResults: data.results, dfMetrics: data.metrics, dfComparisonRiskDetail: data.bare ? [] : data.detail,
       strComparisonRiskMetric: 'srs0002', strComparisonRiskLabel: data.label
     };
     const instance = gsmViz.default.groupOverview(host, data.results, {
@@ -91,10 +91,11 @@ async function renderOverview(page, dated = true, options = {}) {
     frame.appendChild(table);
     window.iconsBefore = Object.fromEntries([...host.querySelectorAll('td.group-overview--metric')]
       .map((cell) => [cell.__data__.MetricID, cell.querySelector('svg').outerHTML]));
-    const attach = new Function(`${script}\nreturn addComparisonRiskDetail;`)();
+    const [addSubset, attach] = new Function(`${script}\nreturn [addGroupSubset, addComparisonRiskDetail];`)();
+    addSubset(host, instance, data.results, 'all');
     attach(host, input);
     window.redraw = () => instance.updateTable(data.results);
-  }, { script: read('addComparisonRiskDetail.js'), data: fixture(dated, options.label, options.total, options.second) });
+  }, { script: read('addGroupSubset.js') + read('addComparisonRiskDetail.js'), data: { ...fixture(dated, options.label, options.total, options.second), bare: Boolean(options.bare) } });
   return { overview: page.locator('#overview'), errors };
 }
 
@@ -425,4 +426,46 @@ test('kriCellMarks points helpers clamp steps and treat missing labels alike (#1
   out.text.forEach((text) =>
     expect(text).toBe('Excluded from Adjusted Risk Score (would add 16 of 218 points)'));
   expect(out.missing).toEqual(['', '', 'Adds 8 points']);
+});
+
+test('the subset filter leads the controls row and filtering keeps marks (#17)', async ({ page }) => {
+  const { overview, errors } = await renderOverview(page, true, { second: true });
+  const controls = overview.locator('.group-overview--action-controls');
+  const select = controls.locator('select');
+  await expect(select).toHaveCount(1);
+  expect(await controls.evaluate((el) => {
+    const first = el.querySelector('input[type="checkbox"]');
+    return Boolean(el.firstElementChild.querySelector('select')) &&
+      Boolean(el.querySelector('select').compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })).toBe(true);
+  await expect(overview.locator('tbody tr')).toHaveCount(2);
+  await select.selectOption('red/amber');
+  await expect(overview.locator('tbody tr')).toHaveCount(1);
+  expect(await markStates(overview)).toEqual(EXPECTED);
+  await expect(controls.locator('select')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('without detail the subset filter stays outside any controls row (#17)', async ({ page }) => {
+  const { overview } = await renderOverview(page, true, { second: true, bare: true });
+  await expect(overview.locator('.group-overview--action-controls')).toHaveCount(0);
+  await expect(overview.locator('select')).toHaveCount(1);
+  expect(await overview.evaluate((el) => el.firstElementChild.querySelector('select') !== null)).toBe(true);
+});
+
+test('checkboxes, switch and subset share one row with the legend below (#17)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { overview } = await renderOverview(page, true, { second: true });
+  const tops = await overview.locator('.group-overview--action-controls').evaluate((el) => {
+    const top = (node) => node.getBoundingClientRect().top;
+    return {
+      row: [...el.querySelectorAll('select, label, .gsm-points-switch')].map(top),
+      legend: el.querySelector('.group-overview--action-legend').getBoundingClientRect().top,
+      bottom: Math.max(...[...el.querySelectorAll('select, label, .gsm-points-switch')]
+        .map((node) => node.getBoundingClientRect().bottom))
+    };
+  });
+  expect(tops.row).toHaveLength(4);
+  expect(Math.max(...tops.row) - Math.min(...tops.row)).toBeLessThan(8);
+  expect(tops.legend).toBeGreaterThanOrEqual(tops.bottom - 1);
 });

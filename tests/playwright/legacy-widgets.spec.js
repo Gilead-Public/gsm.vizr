@@ -208,6 +208,32 @@ test('GroupOverview frames the table in a scroll region without a comparison sco
   await expect(overview.locator('.group-overview--scroll')).toHaveCount(1);
 });
 
+test('zero flag counts carry a class, also after a sort and a subset change (#17)', async ({ page }) => {
+  await page.goto(ISOLATED);
+  const overview = page.locator('#page-group-overview-baseline');
+  const counts = () => overview.locator('td.group-overview--nRedFlags, td.group-overview--nAmberFlags')
+    .evaluateAll((cells) => cells.map((cell) => [cell.textContent.trim(), cell.classList.contains('gsm-count-zero')]));
+  const expectTagged = async () => {
+    const all = await counts();
+    expect(all.length).toBeGreaterThan(0);
+    all.forEach(([text, tagged]) => expect(tagged).toBe(text === '0'));
+    return all;
+  };
+  const before = await expectTagged();
+  expect(before.some(([text]) => text === '0')).toBe(true);
+  expect(before.some(([text]) => text !== '0')).toBe(true);
+
+  const header = overview.locator('th.group-overview--nAmberFlags, th').filter({ hasText: /amber/i }).first();
+  await header.click();
+  await expectTagged();
+  await header.click();
+  await expectTagged();
+
+  const select = overview.locator('select').first();
+  await select.selectOption({ index: (await select.locator('option').count()) - 1 });
+  await expectTagged();
+});
+
 test('90-day action marks show the state of the specific site KRI with the points controls (#17)', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));

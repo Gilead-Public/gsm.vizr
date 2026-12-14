@@ -40,12 +40,8 @@ const addComparisonRiskDetail = function (el, input) {
     const datedDetail = detail.find((row) => !isMissing(row.ActionWindowDays));
     const dateWindowMode = datedDetail !== undefined;
     const windowDays = 90;
-    let highlightRecentActions = true;
     let selectedGroup = null;
     let controls = null;
-    const highlightStyle = document.createElement('style');
-    highlightStyle.textContent = '.group-overview--recent-action { background-color: var(--gsm-action-fill) !important; box-shadow: inset 0 0 0 3px var(--gsm-action-border) !important; }';
-    el.appendChild(highlightStyle);
     const isRecent = (row) => dateWindowMode && !isMissing(row.LastActionedDate) &&
         !isMissing(row.DaysSinceAction) &&
         Number.isFinite(Number(row.DaysSinceAction)) &&
@@ -107,14 +103,6 @@ const addComparisonRiskDetail = function (el, input) {
         return `Latest action: ${isMissing(state) ? 'Not recorded' : state}. ` +
             `Last addressed: ${isMissing(row.LastActionedDate) ? '-' : row.LastActionedDate}. ` +
             `Days ago: ${isMissing(row.DaysSinceAction) ? '-' : row.DaysSinceAction}.`;
-    };
-    const highlightColor = (row) => {
-        const state = displayedState(row);
-        return state === 'Closed Action' ? '#e8f5e9' : state === 'Open Action' ? '#ffebee' : '#f2f2f2';
-    };
-    const highlightBorderColor = (row) => {
-        const state = displayedState(row);
-        return state === 'Closed Action' ? '#2da44e' : state === 'Open Action' ? '#cf222e' : '#666666';
     };
     const buildPanel = () => {
         const panel = document.createElement('div');
@@ -215,17 +203,11 @@ const addComparisonRiskDetail = function (el, input) {
         el.querySelectorAll('td.group-overview--metric').forEach((cell) => {
             const datum = cell.__data__;
             const row = datum && (detailByGroup[datum.GroupID] || []).find((item) => item.MetricID === datum.MetricID);
-            const recent = row && isRecent(row);
-            const highlighted = highlightRecentActions && recent;
-            cell.classList.toggle('group-overview--recent-action', Boolean(highlighted));
-            cell.style.boxShadow = '';
-            if (highlighted) {
-                cell.style.setProperty('--gsm-action-fill', highlightColor(row));
-                cell.style.setProperty('--gsm-action-border', highlightBorderColor(row));
-            } else {
-                cell.style.removeProperty('--gsm-action-fill');
-                cell.style.removeProperty('--gsm-action-border');
-            }
+            // The flag comes from the cell's own results row, so a flagged KRI
+            // without score detail is still marked as not addressed.
+            gsmKriCellMarks.drawMark(cell, controls && controls.state.actions
+                ? gsmKriCellMarks.markState(row, datum && datum.Flag, Boolean(row && isRecent(row)))
+                : null);
             if (row) {
                 const action = latestActionText(row);
                 cell.title = [datum.tooltipContent, action].filter(Boolean).join('\n');
@@ -233,6 +215,17 @@ const addComparisonRiskDetail = function (el, input) {
             }
         });
     };
+
+    if (dateWindowMode) {
+        controls = gsmKriCellMarks.controls({
+            hasActions: true,
+            hasPoints: false,
+            label: input.strComparisonRiskLabel,
+            onChange: () => refresh(false)
+        });
+        const frame = el.querySelector('.group-overview--scroll');
+        if (frame) frame.before(controls.element);
+    }
 
     const refresh = (rebuildDetail) => {
         observer.disconnect();
@@ -272,56 +265,12 @@ const addComparisonRiskDetail = function (el, input) {
     el.addEventListener('keydown', keyboardDetail);
     el.addEventListener('click', beforeSort, true);
 
-    controls = document.createElement('div');
-    controls.className = 'group-overview--action-controls';
-    controls.style.cssText = 'display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 0;';
-    if (dateWindowMode) {
-        const highlightLabel = document.createElement('label');
-        highlightLabel.style.cssText = 'max-width: 100%; min-width: 0;';
-        const highlightCheckbox = document.createElement('input');
-        highlightCheckbox.type = 'checkbox';
-        highlightCheckbox.checked = highlightRecentActions;
-        highlightCheckbox.addEventListener('change', () => {
-            highlightRecentActions = highlightCheckbox.checked;
-            refresh(false);
-        });
-        highlightLabel.append(highlightCheckbox, document.createTextNode(' Highlight actions within 90 days'));
-        controls.appendChild(highlightLabel);
-        // Legend for the highlighted KRI cells; swatches reuse the cell colors.
-        const legend = document.createElement('div');
-        legend.className = 'group-overview--action-legend';
-        legend.setAttribute('role', 'list');
-        legend.setAttribute('aria-label', 'Highlighted KRI legend');
-        legend.style.cssText = 'display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;';
-        [['Closed Action', 'Closed Action'], ['Open Action', 'Open Action'],
-            ['No Action', 'No Action']].forEach(([state, label]) => {
-            const item = document.createElement('span');
-            item.setAttribute('role', 'listitem');
-            item.style.cssText = 'display: inline-flex; align-items: center; gap: 4px;';
-            const swatch = document.createElement('span');
-            swatch.className = 'group-overview--action-legend-swatch';
-            swatch.setAttribute('aria-hidden', 'true');
-            swatch.style.cssText = 'display: inline-block; width: 16px; height: 16px; box-sizing: border-box;' +
-                `background-color: ${highlightColor({ ActionState: state })};` +
-                `box-shadow: inset 0 0 0 3px ${highlightBorderColor({ ActionState: state })};`;
-            item.append(swatch, document.createTextNode(label));
-            legend.appendChild(item);
-        });
-        controls.appendChild(legend);
-        const table = el.querySelector('table.group-overview');
-        table.closest('.group-overview--scroll').before(controls);
-    }
     return () => {
         observer.disconnect();
-        el.querySelectorAll('td.group-overview--recent-action').forEach((cell) => {
-            cell.classList.remove('group-overview--recent-action');
-            cell.style.removeProperty('--gsm-action-fill');
-            cell.style.removeProperty('--gsm-action-border');
-        });
-        highlightStyle.remove();
+        el.querySelectorAll('svg.gsm-action-mark').forEach((mark) => mark.remove());
         el.removeEventListener('click', toggleDetail);
         el.removeEventListener('keydown', keyboardDetail);
         el.removeEventListener('click', beforeSort, true);
-        if (controls) controls.remove();
+        if (controls) controls.element.remove();
     };
 };

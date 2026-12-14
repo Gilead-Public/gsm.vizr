@@ -18,6 +18,9 @@ hosting both of its chart generations against one vendored gsm.viz 2.4.1 bundle.
 * Added latest-action tooltips and toggleable 90-day highlighting with
   green, red and grey cell tints and borders for action states, plus a legend
   for those colors (#63).
+* The group overview marks each KRI cell's action status with a small navy
+  symbol instead of a coloured box, and adds a 'Not addressed in 90 days'
+  mark (#17).
 * Takes gsm.core (>= 1.3.1) in Imports, alongside dplyr, fontawesome, lifecycle,
   magrittr, purrr, rlang, and tidyr.
 

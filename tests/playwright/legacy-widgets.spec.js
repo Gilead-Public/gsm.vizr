@@ -198,13 +198,51 @@ test('GroupOverview keeps its original columns when comparison score is absent',
   ).toHaveCount(0);
 });
 
-test('90-day action borders mark only the specific site KRI without score controls', async ({ page }) => {
+test('GroupOverview frames the table in a scroll region without a comparison score (#17)', async ({ page }) => {
+  await page.goto(ISOLATED);
+
+  const overview = page.locator('#page-group-overview-baseline');
+  const frame = overview.getByRole('region', { name: 'Site overview table' });
+  await expect(frame).toHaveClass('group-overview--scroll');
+  await expect(frame.locator(':scope > table.group-overview')).toBeVisible();
+  await expect(overview.locator('.group-overview--scroll')).toHaveCount(1);
+});
+
+test('zero flag counts carry a class, also after a sort and a subset change (#17)', async ({ page }) => {
+  await page.goto(ISOLATED);
+  const overview = page.locator('#page-group-overview-baseline');
+  const counts = () => overview.locator('td.group-overview--nRedFlags, td.group-overview--nAmberFlags')
+    .evaluateAll((cells) => cells.map((cell) => [cell.textContent.trim(), cell.classList.contains('gsm-count-zero')]));
+  const expectTagged = async () => {
+    const all = await counts();
+    expect(all.length).toBeGreaterThan(0);
+    all.forEach(([text, tagged]) => expect(tagged).toBe(text === '0'));
+    return all;
+  };
+  const before = await expectTagged();
+  expect(before.some(([text]) => text === '0')).toBe(true);
+  expect(before.some(([text]) => text !== '0')).toBe(true);
+
+  const header = overview.locator('th.group-overview--nAmberFlags, th').filter({ hasText: /amber/i }).first();
+  await header.click();
+  await expectTagged();
+  await header.click();
+  await expectTagged();
+
+  const select = overview.locator('select').first();
+  await select.selectOption({ index: (await select.locator('option').count()) - 1 });
+  await expectTagged();
+});
+
+test('90-day action marks show the state of the specific site KRI with the points controls (#17)', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(ISOLATED);
   const source = fs.readFileSync(path.resolve(
     __dirname, '../../inst/htmlwidgets/lib/addComparisonRiskDetail.js'
   ), 'utf8');
+  // The module comes from the widget's own dependency, not from the test.
+  expect(await page.evaluate(() => typeof gsmKriCellMarks)).toBe('object');
   await page.evaluate((script) => {
     const host = document.createElement('div');
     host.id = 'action-window-overview';
@@ -303,6 +341,16 @@ test('90-day action borders mark only the specific site KRI without score contro
     }, ['1001', '1002'].map((GroupID) => ({
       GroupID, GroupLevel: 'Site', Param: 'InvestigatorLastName', Value: GroupID
     })), metrics);
+    // Frame the table as Widget_GroupOverview does before attaching the detail.
+    const table = host.querySelector('table.group-overview');
+    const frame = document.createElement('div');
+    frame.className = 'group-overview--scroll';
+    frame.style.cssText = 'max-width: 100%; overflow-x: auto;';
+    frame.tabIndex = 0;
+    frame.setAttribute('role', 'region');
+    frame.setAttribute('aria-label', 'Site overview table');
+    table.before(frame);
+    frame.appendChild(table);
     const attach = new Function(`${script}\nreturn addComparisonRiskDetail;`)();
     window.actionBorderBackgrounds = [...host.querySelectorAll('td.group-overview--metric')]
       .map((cell) => [cell.__data__.GroupID, cell.__data__.MetricID, getComputedStyle(cell).backgroundColor]).sort();
@@ -314,67 +362,62 @@ test('90-day action borders mark only the specific site KRI without score contro
   const values = () => overview.locator('td.group-overview--comparisonRiskScore')
     .evaluateAll((cells) => Object.fromEntries(cells.map((cell) => [cell.__data__.GroupID, cell.textContent])));
   await expect(overview.getByRole('spinbutton', { name: 'Action window (days)' })).toHaveCount(0);
-  await expect(overview.getByRole('checkbox')).toHaveCount(1);
+  await expect(overview.getByRole('checkbox')).toHaveCount(2);
   await expect(overview.getByRole('button', { name: 'Download CSV' })).toHaveCount(0);
-  const legend = overview.getByRole('list', { name: 'Highlighted KRI legend' });
+  const legend = overview.getByRole('list', { name: 'KRI cell legend' });
   await expect(legend).toBeVisible();
-  expect(await legend.getByRole('listitem').allTextContents())
-    .toEqual(['Closed Action', 'Open Action', 'No Action']);
-  expect(await legend.locator('.group-overview--action-legend-swatch').evaluateAll((swatches) =>
-    swatches.map((swatch) => [getComputedStyle(swatch).backgroundColor, getComputedStyle(swatch).boxShadow])
-  )).toEqual([
-    ['rgb(232, 245, 233)', 'rgb(45, 164, 78) 0px 0px 0px 3px inset'],
-    ['rgb(255, 235, 238)', 'rgb(207, 34, 46) 0px 0px 0px 3px inset'],
-    ['rgb(242, 242, 242)', 'rgb(102, 102, 102) 0px 0px 0px 3px inset']
-  ]);
-  const highlightToggle = overview.getByRole('checkbox', { name: 'Highlight actions within 90 days' });
+  expect((await legend.getByRole('listitem').allTextContents()).slice(0, 4))
+    .toEqual(['Closed action', 'Open action', 'No action needed', 'Not addressed in 90 days']);
+  await expect(legend.getByRole('listitem').last()).toContainText('Points added to Review Priority Score');
+  const highlightToggle = overview.getByRole('checkbox', { name: 'Show actions within 90 days' });
   await expect(highlightToggle).toBeChecked();
   expect(await values()).toEqual({ '1001': '50', '1002': '75' });
-  const expectedBorders = [
-    '1001:Analysis_kri0001', '1001:Analysis_kri0003',
-    '1002:Analysis_kri0001', '1002:Analysis_kri0002'
-  ];
-  const borderedCells = () => overview.locator('td.group-overview--recent-action')
-    .evaluateAll((cells) => cells.map((cell) => `${cell.__data__.GroupID}:${cell.__data__.MetricID}`).sort());
-  expect(await borderedCells()).toEqual(expectedBorders);
-  await expect(overview.locator('td.group-overview--recent-action')).toHaveCount(4);
-  await expect(overview.locator('td.group-overview--recent-action').first())
-    .toHaveCSS('background-color', 'rgb(232, 245, 233)');
-  await expect(overview.locator('td.group-overview--recent-action').first())
-    .toHaveCSS('box-shadow', 'rgb(45, 164, 78) 0px 0px 0px 3px inset');
-  await expect(overview.locator('td.group-overview--recent-action').first())
-    .toHaveAttribute('title', /^Score: 1\nKRI 1: 0\.50\nEvents: 1\nParticipants: 2\nLatest action: Closed Action\. Last addressed: 2026-10-15\. Days ago: 20\.$/);
-  const actionStyles = () => overview.locator('td.group-overview--recent-action').evaluateAll((cells) =>
-    Object.fromEntries(cells.map((cell) => [
+  // Recent actions keep their state's mark; flagged cells without one, such as
+  // the day-91 No Action, are not addressed.
+  const expectedMarks = {
+    '1001:Analysis_kri0001': 'closed', '1001:Analysis_kri0002': 'unaddressed',
+    '1001:Analysis_kri0003': 'open', '1001:Analysis_kri0005': 'unaddressed',
+    '1002:Analysis_kri0001': 'open', '1002:Analysis_kri0002': 'none',
+    '1002:Analysis_kri0005': 'unaddressed'
+  };
+  const markedCells = () => overview.locator('td.group-overview--metric').evaluateAll((cells) =>
+    Object.fromEntries(cells.filter((cell) => cell.querySelector('svg.gsm-action-mark')).map((cell) => [
       `${cell.__data__.GroupID}:${cell.__data__.MetricID}`,
-      { fill: getComputedStyle(cell).backgroundColor, border: getComputedStyle(cell).boxShadow,
-        hover: cell.title.split('\n').at(-1),
-        accessible: cell.getAttribute('aria-description') }
+      cell.querySelector('svg.gsm-action-mark').getAttribute('data-action-state')
     ])));
+  expect(await markedCells()).toEqual(expectedMarks);
+  await expect(overview.locator('.group-overview--recent-action')).toHaveCount(0);
+  await expect(overview.locator('td.group-overview--metric')
+    .filter({ has: page.locator('svg.gsm-action-mark[data-action-state="closed"]') }))
+    .toHaveAttribute('title', /^Score: 1\nKRI 1: 0\.50\nEvents: 1\nParticipants: 2\nLatest action: Closed Action\. Last addressed: 2026-10-15\. Days ago: 20\.\nExcluded from Review Priority Score \(would add 4 of 8 points\)$/);
+  const recentCells = ['1001:Analysis_kri0001', '1001:Analysis_kri0003', '1002:Analysis_kri0001', '1002:Analysis_kri0002'];
+  const actionStyles = () => overview.locator('td.group-overview--metric').evaluateAll((cells, keys) =>
+    Object.fromEntries(cells
+      .map((cell) => [`${cell.__data__.GroupID}:${cell.__data__.MetricID}`, cell])
+      .filter(([key]) => keys.includes(key))
+      .map(([key, cell]) => [key, {
+        mark: cell.querySelector('svg.gsm-action-mark')?.getAttribute('data-action-state'),
+        hover: cell.title.split('\n').find((line) => line.startsWith('Latest action')),
+        accessible: cell.getAttribute('aria-description') }])), recentCells);
   const expectedActionStyles = {
-    '1001:Analysis_kri0001': { fill: 'rgb(232, 245, 233)',
-      border: 'rgb(45, 164, 78) 0px 0px 0px 3px inset',
+    '1001:Analysis_kri0001': { mark: 'closed',
       hover: 'Latest action: Closed Action. Last addressed: 2026-10-15. Days ago: 20.',
       accessible: 'Latest action: Closed Action. Last addressed: 2026-10-15. Days ago: 20.' },
-    '1001:Analysis_kri0003': { fill: 'rgb(255, 235, 238)',
-      border: 'rgb(207, 34, 46) 0px 0px 0px 3px inset',
+    '1001:Analysis_kri0003': { mark: 'open',
       hover: 'Latest action: Open Action. Last addressed: 2026-10-15. Days ago: 20.',
       accessible: 'Latest action: Open Action. Last addressed: 2026-10-15. Days ago: 20.' },
-    '1002:Analysis_kri0001': { fill: 'rgb(242, 242, 242)',
-      border: 'rgb(102, 102, 102) 0px 0px 0px 3px inset',
+    '1002:Analysis_kri0001': { mark: 'open',
       hover: 'Latest action: Awaiting Triage. Last addressed: 2026-10-15. Days ago: 20.',
       accessible: 'Latest action: Awaiting Triage. Last addressed: 2026-10-15. Days ago: 20.' },
-    '1002:Analysis_kri0002': { fill: 'rgb(242, 242, 242)',
-      border: 'rgb(102, 102, 102) 0px 0px 0px 3px inset',
+    '1002:Analysis_kri0002': { mark: 'none',
       hover: 'Latest action: No Action. Last addressed: 2026-08-06. Days ago: 90.',
       accessible: 'Latest action: No Action. Last addressed: 2026-08-06. Days ago: 90.' }
   };
   expect(await actionStyles()).toEqual(expectedActionStyles);
+  // Marks replace the old cell tint, so no cell background changes.
   expect(await overview.locator('td.group-overview--metric').evaluateAll((cells) =>
-    cells.filter((cell) => !cell.classList.contains('group-overview--recent-action'))
-      .map((cell) => [cell.__data__.GroupID, cell.__data__.MetricID, getComputedStyle(cell).backgroundColor]).sort()
-  )).toEqual((await page.evaluate(() => window.actionBorderBackgrounds))
-    .filter(([group, metric]) => !expectedBorders.includes(`${group}:${metric}`)));
+    cells.map((cell) => [cell.__data__.GroupID, cell.__data__.MetricID, getComputedStyle(cell).backgroundColor]).sort()
+  )).toEqual(await page.evaluate(() => window.actionBorderBackgrounds));
   expect(await overview.locator('td.group-overview--metric').evaluateAll((cells) =>
     cells.every((cell) => !cell.__data__.tooltipContent || cell.title.startsWith(cell.__data__.tooltipContent))
   )).toBe(true);
@@ -401,13 +444,13 @@ test('90-day action borders mark only the specific site KRI without score contro
       const values = [...row.children].map((cell) => cell.textContent);
       const cell = [...row.closest('tbody').querySelectorAll('td.group-overview--metric')].find((candidate) =>
         candidate.__data__.GroupID === '1001' && candidate.__data__.MetricID === row.dataset.metricId);
-      return cell && cell.title.split('\n').at(-1) === `Latest action: ${values[2]}. Last addressed: ${values[3]}. Days ago: ${values[4]}.`;
+      return cell && cell.title.split('\n').find((line) => line.startsWith('Latest action')) === `Latest action: ${values[2]}. Last addressed: ${values[3]}. Days ago: ${values[4]}.`;
     })
   )).toBe(true);
   await expect(overview.locator('td.group-overview--metric')).toHaveCount(14);
   const detailText = await overview.locator('.group-overview--comparison-detail').innerText();
   await highlightToggle.uncheck();
-  await expect(overview.locator('td.group-overview--recent-action')).toHaveCount(0);
+  await expect(overview.locator('svg.gsm-action-mark')).toHaveCount(0);
   expect(await overview.locator('td.group-overview--metric').evaluateAll((cells) =>
     cells.every((cell) => getComputedStyle(cell).boxShadow === 'none')
   )).toBe(true);
@@ -422,9 +465,9 @@ test('90-day action borders mark only the specific site KRI without score contro
   await page.evaluate(() => window.actionWindowRedraw());
   expect(await values()).toEqual({ '1001': '50', '1002': '75' });
   await expect(highlightToggle).not.toBeChecked();
-  await expect(overview.locator('td.group-overview--recent-action')).toHaveCount(0);
+  await expect(overview.locator('svg.gsm-action-mark')).toHaveCount(0);
   await highlightToggle.check();
-  expect(await borderedCells()).toEqual(expectedBorders);
+  expect(await markedCells()).toEqual(expectedMarks);
   expect(await actionStyles()).toEqual(expectedActionStyles);
   await expect(overview.getByRole('columnheader', { name: 'Review Priority Score', exact: true })).toBeVisible();
   expect((await overview.locator('td.group-overview--siteRiskScore').allTextContents()).sort())
@@ -437,10 +480,10 @@ test('90-day action borders mark only the specific site KRI without score contro
     [...controls.children].every((control) => control.getBoundingClientRect().right <= controls.getBoundingClientRect().right + 1)
   )).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const scrollRegion = overview.getByRole('region', { name: 'Site Risk Score and Review Priority Score' });
+  const scrollRegion = overview.getByRole('region', { name: 'Site overview table' });
   expect(await scrollRegion.evaluate((region) => region.scrollWidth > region.clientWidth)).toBe(true);
   await scrollRegion.evaluate((region) => { region.scrollLeft = region.scrollWidth; });
-  await expect(overview.locator('td.group-overview--recent-action').first()).toBeInViewport();
+  await expect(overview.locator('td.group-overview--metric:has(svg.gsm-action-mark)').first()).toBeInViewport();
   await overview.screenshot({ path: test.info().outputPath('action-window-mobile.png') });
   expect(errors).toEqual([]);
 });

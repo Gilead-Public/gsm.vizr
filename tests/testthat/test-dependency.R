@@ -23,3 +23,14 @@ test_that("the dependency version tracks the vendored bundle directory", {
   dep <- html_dependency_gsm_viz()
   expect_identical(basename(dep$src[["file"]]), paste0("gsm.viz-", dep$version))
 })
+
+test_that("html_dependency_kri_cell_marks points at the cell marks script (#17)", {
+  dep <- html_dependency_kri_cell_marks()
+  expect_s3_class(dep, "html_dependency")
+  expect_identical(dep$script, "kriCellMarks.js")
+  expect_true(file.exists(file.path(dep$src$file, dep$script)))
+  # same name and version as the widget's own entry, so the script loads once per page
+  yaml <- yaml::read_yaml(system.file("htmlwidgets", "Widget_GroupOverview.yaml", package = "gsm.vizr"))
+  entry <- Filter(function(x) x$name == dep$name, yaml$dependencies)[[1]]
+  expect_identical(as.character(entry$version), dep$version)
+})

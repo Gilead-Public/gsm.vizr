@@ -8,6 +8,10 @@ dependencies:
     version: 1.0.0
     src: 'htmlwidgets/lib'
     script: 'addGroupSubset.js'
+  - name: kriCellMarks
+    version: 1.0.0
+    src: 'htmlwidgets/lib'
+    script: 'kriCellMarks.js'
   - name: addComparisonRiskDetail
     version: 1.0.0
     src: 'htmlwidgets/lib'

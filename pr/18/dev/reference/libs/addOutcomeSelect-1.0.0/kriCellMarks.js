@@ -41,7 +41,12 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative;
 .group-overview--action-legend svg { width: 12px; height: 12px; }
 .gsm-points-ramp { display: inline-block; width: 48px; height: 10px; border-radius: 3px;
   background: linear-gradient(90deg, #f2f4f6, #a8b3c2); }
-.gsm-points-switch button[aria-pressed="true"] { background: ${INK}; color: #fff; border-color: ${INK}; }
+/* Same look as the Repeat Measurements report's segmented toggles (rm.css .rm-seg). */
+.gsm-points-switch { display: inline-flex; border: 1px solid #3C587F; border-radius: 16px; overflow: hidden; }
+.gsm-points-switch button { border: none; background-color: #ffffff; color: #3C587F; font-size: 13px; padding: 3px 12px; cursor: pointer; }
+.gsm-points-switch button + button { border-left: 1px solid #3C587F; }
+.gsm-points-switch button[aria-pressed="true"] { background-color: #3C587F; color: #ffffff; }
+.gsm-points-switch button:focus-visible { outline: 2px solid #3C587F; outline-offset: 2px; }
 `;
 
     const injectCss = () => {

@@ -454,6 +454,24 @@ async function expectNumbersWithoutMarks(overview) {
   await expect(overview.getByRole('button', { name: 'Numbers' })).toHaveAttribute('aria-pressed', 'true');
 }
 
+test('the Shading/Numbers switch looks like the Repeat Measurements toggles (#17)', async ({ page }) => {
+  const { overview, errors } = await renderOverview(page, true);
+  const style = (name) => overview.getByRole('button', { name }).evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { background: s.backgroundColor, color: s.color };
+  });
+  const group = await overview.locator('.gsm-points-switch').evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { radius: s.borderTopLeftRadius, border: s.borderTopColor };
+  });
+  expect(group).toEqual({ radius: '16px', border: 'rgb(60, 88, 127)' });
+  expect(await style('Shading')).toEqual({ background: 'rgb(60, 88, 127)', color: 'rgb(255, 255, 255)' });
+  expect(await style('Numbers')).toEqual({ background: 'rgb(255, 255, 255)', color: 'rgb(60, 88, 127)' });
+  await overview.getByRole('button', { name: 'Numbers' }).click();
+  expect(await style('Numbers')).toEqual({ background: 'rgb(60, 88, 127)', color: 'rgb(255, 255, 255)' });
+  expect(errors).toEqual([]);
+});
+
 test('Numbers mode and unchecked actions survive a column sort (#17)', async ({ page }) => {
   const { overview, errors } = await renderOverview(page, true, { second: true });
   await overview.getByRole('button', { name: 'Numbers' }).click();

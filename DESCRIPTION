@@ -23,7 +23,8 @@ Suggests:
     rmarkdown,
     shiny,
     testthat (>= 3.0.0),
-    withr
+    withr,
+    yaml
 Config/testthat/edition: 3
 Depends: 
     R (>= 4.1)

@@ -15,6 +15,15 @@ hosting both of its chart generations against one vendored gsm.viz 2.4.1 bundle.
 * Relocated the legacy KRI widget wrappers from gsm.kri (#4): `Widget_BarChart`,
   `Widget_ScatterPlot`, `Widget_TimeSeries`, `Widget_GroupOverview`, their Shiny
   bindings, `MakeChartConfig()`, and the shared widget-control JS/CSS.
+* Added optional comparison-risk-score support to `Widget_GroupOverview()`.
+  Displays adjacent scores with per-KRI action and contribution drilldowns (#63).
+* Added latest-action tooltips and a toggle for 90-day action status on the
+  group overview (#63).
+* The group overview marks each KRI cell's action status with a small navy
+  symbol instead of a coloured box, and adds a 'Not addressed in 90 days'
+  mark (#17).
+* The group overview shades each flagged KRI cell by the points it adds to the
+  Adjusted Risk Score, with a switch to show the number instead (#17).
 * Takes gsm.core (>= 1.3.1) in Imports, alongside dplyr, fontawesome, lifecycle,
   magrittr, purrr, rlang, and tidyr.
 

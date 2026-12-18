@@ -1,6 +1,6 @@
 Package: gsm.vizr
 Title: R Wrappers for the gsm.viz Generic and KRI Chart Renderers
-Version: 0.1.0.9000
+Version: 0.2.0
 Authors@R: c(
     person("Michal", "Kaminski", , "michkam89@gmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0003-0850-9939")),
@@ -41,7 +41,7 @@ Imports:
     rlang,
     tidyr
 Remotes: 
-    gsm.core=Gilead-Public/gsm.core@dev
+    gsm.core=Gilead-Public/gsm.core@main
 VignetteBuilder: knitr
 URL: https://github.com/Gilead-Public/gsm.vizr, https://gilead-public.github.io/gsm.vizr/
 BugReports: https://github.com/Gilead-Public/gsm.vizr/issues

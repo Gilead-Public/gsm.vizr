@@ -514,3 +514,41 @@ test('checkboxes, switch and subset share one row with the legend below (#17)', 
   expect(Math.max(...tops.row) - Math.min(...tops.row)).toBeLessThan(8);
   expect(tops.legend).toBeGreaterThanOrEqual(tops.bottom - 1);
 });
+
+test('drawPoints draws the tile and the number together in both mode (#19)', async ({ page }) => {
+  await page.addScriptTag({ content: read('kriCellMarks.js') });
+  const out = await page.evaluate(() => {
+    const table = document.createElement('table');
+    table.innerHTML = '<tr><td></td></tr>';
+    document.body.appendChild(table);
+    const cell = table.querySelector('td');
+    const draw = (weight, mode) => {
+      gsmKriCellMarks.drawPoints(cell, weight, mode);
+      const number = cell.querySelector(':scope > span.gsm-points-number');
+      return {
+        tile: cell.classList.contains('gsm-points') ? cell.style.getPropertyValue('--gsm-points-color') : null,
+        number: number ? number.textContent : null,
+        color: number ? getComputedStyle(number).color : null,
+        weight: number ? getComputedStyle(number).fontWeight : null
+      };
+    };
+    return {
+      both: draw(64, 'both'), numbers: draw(64, 'numbers'), shade: draw(64, 'shade'),
+      excluded: draw(0, 'both'), missing: draw('NA', 'both'), unknown: draw(64, 'other'), off: draw(64, null)
+    };
+  });
+  expect(out.both).toEqual({ tile: 'rgb(168, 179, 194)', number: '64', color: 'rgb(27, 45, 74)', weight: '600' });
+  expect(out.numbers).toEqual({ tile: null, number: '64', color: 'rgb(27, 45, 74)', weight: '600' });
+  expect(out.shade).toEqual({ tile: 'rgb(168, 179, 194)', number: null, color: null, weight: null });
+  const nothing = { tile: null, number: null, color: null, weight: null };
+  for (const key of ['excluded', 'missing', 'unknown', 'off']) expect(out[key], key).toEqual(nothing);
+  // WCAG contrast of the number on the darkest tile
+  const luminance = (rgb) => {
+    const [r, g, b] = rgb.match(/\d+/g).slice(0, 3).map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  expect((luminance(out.both.tile) + 0.05) / (luminance(out.both.color) + 0.05)).toBeGreaterThanOrEqual(6);
+});

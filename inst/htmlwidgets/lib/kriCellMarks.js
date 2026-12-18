@@ -5,6 +5,8 @@
  */
 const gsmKriCellMarks = (function () {
     const INK = '#2f4a73';
+    // Darker than INK so the number reads on the darkest tile (about 6.5:1).
+    const NUMBER_INK = '#1b2d4a';
     const SHADE_LOW = [0xf2, 0xf4, 0xf6];
     const SHADE_HIGH = [0xa8, 0xb3, 0xc2];
     const DEFAULT_LABEL = 'Adjusted Risk Score';
@@ -33,7 +35,8 @@ td.gsm-points::before { content: ""; position: absolute; inset: 2px; border-radi
 td.gsm-points > svg:not(.gsm-action-mark) { position: relative;
   /* White halo keeps the amber icon as readable on the darkest tile as on white. */
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 .5px #fff); }
-.gsm-points-number { position: absolute; right: 2px; bottom: 1px; font-size: 9px; line-height: 1; color: ${INK}; }
+.gsm-points-number { position: absolute; right: 2px; bottom: 1px; font-size: 9px; line-height: 1; color: ${NUMBER_INK}; font-weight: 600; }
+.gsm-points-number-sample { color: ${NUMBER_INK}; font-weight: 600; }
 .group-overview--action-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; margin: 2px 0; }
 .group-overview--action-controls label { max-width: 100%; min-width: 0; }
 .group-overview--action-legend { display: flex; flex: 0 0 100%; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; }
@@ -140,11 +143,11 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative;
 
         drawPoints(cell, effectiveWeight, mode) {
             injectCss();
-            const step = mode === 'shade' ? pointsStep(effectiveWeight) : null;
+            const step = mode === 'shade' || mode === 'both' ? pointsStep(effectiveWeight) : null;
             cell.classList.toggle('gsm-points', step !== null);
             if (step === null) cell.style.removeProperty('--gsm-points-color');
             else cell.style.setProperty('--gsm-points-color', shadeColor(step));
-            const text = mode === 'numbers' && pointsStep(effectiveWeight) !== null
+            const text = (mode === 'numbers' || mode === 'both') && pointsStep(effectiveWeight) !== null
                 ? formatPoints(effectiveWeight) : '';
             const number = cell.querySelector(':scope > .gsm-points-number');
             if (!text) {

@@ -5,6 +5,10 @@ const fs = require('fs');
 const lib = (name) => path.resolve(__dirname, '../../inst/htmlwidgets/lib', name);
 const read = (name) => fs.readFileSync(lib(name), 'utf8');
 
+const actionsSwitch = (scope) => scope.getByRole('group', { name: 'Actions within 90 days' });
+const pointsSwitch = (scope, label = 'Adjusted Risk Score') => scope.getByRole('group', { name: `Points in ${label}` });
+const pick = (group, name) => group.getByRole('button', { name, exact: true }).click();
+
 // days before ActionAsOfDate 2026-11-04
 const daysAgo = (days) => new Date(Date.UTC(2026, 10, 4) - days * 86400000).toISOString().slice(0, 10);
 
@@ -96,7 +100,15 @@ async function renderOverview(page, dated = true, options = {}) {
     attach(host, input);
     window.redraw = () => instance.updateTable(data.results);
   }, { script: read('addGroupSubset.js') + read('addComparisonRiskDetail.js'), data: { ...fixture(dated, options.label, options.total, options.second), bare: Boolean(options.bare) } });
-  return { overview: page.locator('#overview'), errors };
+  const overview = page.locator('#overview');
+  // The report opens with both switches off; most tests start from marks and shading shown.
+  if (!options.asLoaded) {
+    const actions = actionsSwitch(overview);
+    const points = pointsSwitch(overview, options.label);
+    if (await actions.count()) await pick(actions, 'On');
+    if (await points.count()) await pick(points, 'Shading');
+  }
+  return { overview, errors };
 }
 
 const markStates = (overview) => overview.locator('td.group-overview--metric').evaluateAll((cells) =>
@@ -178,25 +190,25 @@ test('KRI cells carry one status mark per action state (#17)', async ({ page }) 
   await expect(kri0003).toHaveAttribute('title', /Latest action: No Action/);
   await expect(kri0003).toHaveAttribute('aria-description', /Latest action: No Action/);
 
-  const toggle = overview.getByRole('checkbox', { name: 'Show actions within 90 days' });
-  await expect(toggle).toBeChecked();
-  await toggle.uncheck();
+  const actionsOn = actionsSwitch(overview).getByRole('button', { name: 'On', exact: true });
+  await expect(actionsOn).toHaveAttribute('aria-pressed', 'true');
+  await pick(actionsSwitch(overview), 'Off');
   await expect(overview.locator('svg.gsm-action-mark')).toHaveCount(0);
   await expect(legend.getByRole('listitem')).toHaveCount(1);
-  await toggle.check();
+  await pick(actionsSwitch(overview), 'On');
   await expect(overview.locator('svg.gsm-action-mark')).toHaveCount(12);
   expect(await markStates(overview)).toEqual(EXPECTED);
 
   await page.evaluate(() => window.redraw());
   await expect.poll(() => markStates(overview)).toEqual(EXPECTED);
-  await expect(toggle).toBeChecked();
+  await expect(actionsOn).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });
 
-test('KRI cells get no marks or action checkbox without dated detail (#17)', async ({ page }) => {
+test('KRI cells get no marks or action switch without dated detail (#17)', async ({ page }) => {
   const { overview, errors } = await renderOverview(page, false);
   await expect(overview.locator('td.group-overview--metric')).toHaveCount(13);
-  await expect(overview.getByRole('checkbox', { name: 'Show actions within 90 days' })).toHaveCount(0);
+  await expect(actionsSwitch(overview)).toHaveCount(0);
   await expect(overview.locator('svg.gsm-action-mark')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -281,7 +293,7 @@ test('flagged cells are shaded by points on a tile behind the icon (#17)', async
   expect(hovered.tile).toBe('rgb(198, 205, 215)');
   expect(hovered.own).toBe('rgba(0, 0, 0, 0)');
 
-  await overview.getByRole('checkbox', { name: 'Show points in Adjusted Risk Score' }).uncheck();
+  await pick(pointsSwitch(overview), 'Off');
   expect((await tile()).icon).toEqual(shaded.icon);
 });
 
@@ -308,11 +320,11 @@ test('the flag icon gets a white halo only on shaded tiles (#17)', async ({ page
   // The halo borders the glyph, so the icon is measured against white.
   expect((1 + 0.05) / (fill + 0.05)).toBeGreaterThanOrEqual(1.5);
 
-  await overview.getByRole('button', { name: 'Numbers' }).click();
+  await pick(pointsSwitch(overview), 'Numbers');
   expect(await filterOf('kri0004')).toBe('none');
-  await overview.getByRole('button', { name: 'Shading' }).click();
+  await pick(pointsSwitch(overview), 'Shading');
   expect(await filterOf('kri0003')).toBe('none'); // unshaded
-  await overview.getByRole('checkbox', { name: 'Show points in Adjusted Risk Score' }).uncheck();
+  await pick(pointsSwitch(overview), 'Off');
   expect(await filterOf('kri0004')).toBe('none');
 });
 
@@ -337,19 +349,20 @@ test('a total of NA drops "of N" from the points line (#17)', async ({ page }) =
 
 test('points copy names the score column by its label (#17)', async ({ page }) => {
   const { overview } = await renderOverview(page, true, { label: 'Review Priority Score' });
-  await expect(overview.getByRole('checkbox', { name: 'Show points in Review Priority Score' })).toBeChecked();
+  await expect(pointsSwitch(overview, 'Review Priority Score').getByRole('button', { name: 'Shading' }))
+    .toHaveAttribute('aria-pressed', 'true');
   const legend = overview.getByRole('list', { name: 'KRI cell legend' });
   await expect(legend.getByRole('listitem').last()).toContainText('Points added to Review Priority Score');
   expect((await tooltipLast(overview)).kri0003).toMatch(/^Excluded from Review Priority Score/);
 });
 
-test('Numbers mode prints the points and the checkbox clears both modes (#17)', async ({ page }) => {
+test('Numbers mode prints the points and Off clears both modes (#17)', async ({ page }) => {
   const { overview, errors } = await renderOverview(page, true, { second: true });
   const legend = overview.getByRole('list', { name: 'KRI cell legend' });
   const ramp = legend.getByRole('listitem').last();
   await expect(ramp).toContainText('32+');
 
-  await overview.getByRole('button', { name: 'Numbers' }).click();
+  await pick(pointsSwitch(overview), 'Numbers');
   await expect(overview.locator('td.gsm-points')).toHaveCount(0);
   const numbers = await numbersOf(overview);
   expect(Object.fromEntries(Object.entries(numbers).filter(([, text]) => text !== null))).toEqual({
@@ -357,29 +370,27 @@ test('Numbers mode prints the points and the checkbox clears both modes (#17)', 
     kri0011: '0.5', kri0012: '0.25'
   });
   await expect(legend).not.toContainText('32+');
-  await expect(overview.getByRole('button', { name: 'Numbers' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(pointsSwitch(overview).getByRole('button', { name: 'Numbers' })).toHaveAttribute('aria-pressed', 'true');
 
   await page.evaluate(() => window.redraw());
   await expect.poll(() => numbersOf(overview).then((n) => n.kri0001)).toBe('8');
   await expect(overview.locator('td.gsm-points')).toHaveCount(0);
 
-  await overview.getByRole('button', { name: 'Shading' }).click();
+  await pick(pointsSwitch(overview), 'Shading');
   await expect(overview.locator('span.gsm-points-number')).toHaveCount(0);
   expect((await shadeOf(overview)).kri0001).toBe('rgb(198, 205, 215)');
 
-  const points = overview.getByRole('checkbox', { name: 'Show points in Adjusted Risk Score' });
-  await points.uncheck();
+  const pointsOff = pointsSwitch(overview).getByRole('button', { name: 'Off' });
+  await pick(pointsSwitch(overview), 'Off');
   await expect(overview.locator('td.gsm-points')).toHaveCount(0);
   await expect(overview.locator('span.gsm-points-number')).toHaveCount(0);
   expect(await legend.getByRole('listitem').allTextContents())
     .toEqual(['Closed action', 'Open action', 'No action needed', 'Not addressed in 90 days']);
-  await expect(overview.getByRole('button', { name: 'Shading' })).toBeDisabled();
-  await expect(overview.getByRole('button', { name: 'Numbers' })).toBeDisabled();
   expect((await tooltipLast(overview)).kri0001).toBe('Adds 8 of 218 points');
 
   await page.evaluate(() => window.redraw());
   await sortAndSettle(page, overview, 'KRI0003');
-  await expect(points).not.toBeChecked();
+  await expect(pointsOff).toHaveAttribute('aria-pressed', 'true');
   await expect(overview.locator('td.gsm-points')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -393,17 +404,16 @@ test('points survive a column sort and the mark class follows the cell content (
   const classes = await cellInfo(overview, (cell) => cell.classList.contains('gsm-cell-marked'));
   expect(classes.kri0008).toBe(false);
   expect(classes.kri0001).toBe(true);
-  await overview.getByRole('checkbox', { name: 'Show actions within 90 days' }).uncheck();
-  await overview.getByRole('checkbox', { name: 'Show points in Adjusted Risk Score' }).uncheck();
+  await pick(actionsSwitch(overview), 'Off');
+  await pick(pointsSwitch(overview), 'Off');
   expect(Object.values(await cellInfo(overview, (cell) => cell.classList.contains('gsm-cell-marked')))
     .some(Boolean)).toBe(false);
 });
 
 test('detail without action dates still shows points (#17)', async ({ page }) => {
   const { overview, errors } = await renderOverview(page, false);
-  await expect(overview.getByRole('checkbox')).toHaveCount(1);
-  await expect(overview.getByRole('checkbox', { name: 'Show points in Adjusted Risk Score' })).toBeChecked();
-  await expect(overview.getByRole('button', { name: 'Shading' })).toBeVisible();
+  await expect(overview.getByRole('group')).toHaveCount(1);
+  await expect(pointsSwitch(overview).getByRole('button', { name: 'Shading' })).toHaveAttribute('aria-pressed', 'true');
   expect((await shadeOf(overview)).kri0001).toBe('rgb(198, 205, 215)');
   const legend = overview.getByRole('list', { name: 'KRI cell legend' });
   await expect(legend.getByRole('listitem')).toHaveCount(1);
@@ -434,7 +444,7 @@ test('the subset filter leads the controls row and filtering keeps marks (#17)',
   const select = controls.locator('select');
   await expect(select).toHaveCount(1);
   expect(await controls.evaluate((el) => {
-    const first = el.querySelector('input[type="checkbox"]');
+    const first = el.querySelector('.gsm-switch-field');
     return Boolean(el.firstElementChild.querySelector('select')) &&
       Boolean(el.querySelector('select').compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING);
   })).toBe(true);
@@ -449,42 +459,41 @@ test('the subset filter leads the controls row and filtering keeps marks (#17)',
 async function expectNumbersWithoutMarks(overview) {
   expect(await overview.locator('span.gsm-points-number').count()).toBeGreaterThan(0);
   await expect(overview.locator('svg.gsm-action-mark')).toHaveCount(0);
-  await expect(overview.getByRole('checkbox', { name: 'Show actions within 90 days' })).not.toBeChecked();
-  await expect(overview.getByRole('checkbox', { name: 'Show points in Adjusted Risk Score' })).toBeChecked();
-  await expect(overview.getByRole('button', { name: 'Numbers' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(actionsSwitch(overview).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(pointsSwitch(overview).getByRole('button', { name: 'Numbers' })).toHaveAttribute('aria-pressed', 'true');
 }
 
-test('the Shading/Numbers switch looks like the Repeat Measurements toggles (#17)', async ({ page }) => {
+test('the points switch looks like the Repeat Measurements toggles (#17)', async ({ page }) => {
   const { overview, errors } = await renderOverview(page, true);
-  const style = (name) => overview.getByRole('button', { name }).evaluate((el) => {
+  const style = (name) => pointsSwitch(overview).getByRole('button', { name }).evaluate((el) => {
     const s = getComputedStyle(el);
     return { background: s.backgroundColor, color: s.color };
   });
-  const group = await overview.locator('.gsm-points-switch').evaluate((el) => {
+  const group = await pointsSwitch(overview).evaluate((el) => {
     const s = getComputedStyle(el);
     return { radius: s.borderTopLeftRadius, border: s.borderTopColor };
   });
   expect(group).toEqual({ radius: '16px', border: 'rgb(60, 88, 127)' });
   expect(await style('Shading')).toEqual({ background: 'rgb(60, 88, 127)', color: 'rgb(255, 255, 255)' });
   expect(await style('Numbers')).toEqual({ background: 'rgb(255, 255, 255)', color: 'rgb(60, 88, 127)' });
-  await overview.getByRole('button', { name: 'Numbers' }).click();
+  await pick(pointsSwitch(overview), 'Numbers');
   expect(await style('Numbers')).toEqual({ background: 'rgb(60, 88, 127)', color: 'rgb(255, 255, 255)' });
   expect(errors).toEqual([]);
 });
 
-test('Numbers mode and unchecked actions survive a column sort (#17)', async ({ page }) => {
+test('Numbers mode and actions off survive a column sort (#17)', async ({ page }) => {
   const { overview, errors } = await renderOverview(page, true, { second: true });
-  await overview.getByRole('button', { name: 'Numbers' }).click();
-  await overview.getByRole('checkbox', { name: 'Show actions within 90 days' }).uncheck();
+  await pick(pointsSwitch(overview), 'Numbers');
+  await pick(actionsSwitch(overview), 'Off');
   await sortAndSettle(page, overview, 'KRI0004');
   await expectNumbersWithoutMarks(overview);
   expect(errors).toEqual([]);
 });
 
-test('Numbers mode and unchecked actions survive a subset change (#17)', async ({ page }) => {
+test('Numbers mode and actions off survive a subset change (#17)', async ({ page }) => {
   const { overview, errors } = await renderOverview(page, true, { second: true });
-  await overview.getByRole('button', { name: 'Numbers' }).click();
-  await overview.getByRole('checkbox', { name: 'Show actions within 90 days' }).uncheck();
+  await pick(pointsSwitch(overview), 'Numbers');
+  await pick(actionsSwitch(overview), 'Off');
   await overview.locator('.group-overview--action-controls select').selectOption('red/amber');
   await expect(overview.locator('tbody tr')).toHaveCount(1);
   await expectNumbersWithoutMarks(overview);
@@ -498,19 +507,19 @@ test('without detail the subset filter stays outside any controls row (#17)', as
   expect(await overview.evaluate((el) => el.firstElementChild.querySelector('select') !== null)).toBe(true);
 });
 
-test('checkboxes, switch and subset share one row with the legend below (#17)', async ({ page }) => {
+test('subset and both switches share one row with the legend below (#17)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { overview } = await renderOverview(page, true, { second: true });
   const tops = await overview.locator('.group-overview--action-controls').evaluate((el) => {
     const top = (node) => node.getBoundingClientRect().top;
     return {
-      row: [...el.querySelectorAll('select, label, .gsm-points-switch')].map(top),
+      row: [...el.querySelectorAll('select, .gsm-switch-field')].map(top),
       legend: el.querySelector('.group-overview--action-legend').getBoundingClientRect().top,
-      bottom: Math.max(...[...el.querySelectorAll('select, label, .gsm-points-switch')]
+      bottom: Math.max(...[...el.querySelectorAll('select, .gsm-switch-field')]
         .map((node) => node.getBoundingClientRect().bottom))
     };
   });
-  expect(tops.row).toHaveLength(4);
+  expect(tops.row).toHaveLength(3);
   expect(Math.max(...tops.row) - Math.min(...tops.row)).toBeLessThan(8);
   expect(tops.legend).toBeGreaterThanOrEqual(tops.bottom - 1);
 });
@@ -551,4 +560,108 @@ test('drawPoints draws the tile and the number together in both mode (#19)', asy
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   expect((luminance(out.both.tile) + 0.05) / (luminance(out.both.color) + 0.05)).toBeGreaterThanOrEqual(6);
+});
+
+const BOTH_NUMBERS = {
+  kri0001: '8', kri0002: '2', kri0004: '32', kri0005: '1', kri0009: '3', kri0010: '64',
+  kri0011: '0.5', kri0012: '0.25'
+};
+async function expectBoth(overview) {
+  const shades = await shadeOf(overview);
+  Object.entries(SHADES).forEach(([id, color]) => expect(shades[id], id).toBe(color));
+  UNSHADED.forEach((id) => expect(shades[id], id).toBeNull());
+  const numbers = await numbersOf(overview);
+  expect(Object.fromEntries(Object.entries(numbers).filter(([, text]) => text !== null))).toEqual(BOTH_NUMBERS);
+  await expect(pointsSwitch(overview).getByRole('button', { name: 'Both' })).toHaveAttribute('aria-pressed', 'true');
+}
+
+test('the report opens with actions and points off and no checkboxes (#19)', async ({ page }) => {
+  const { overview, errors } = await renderOverview(page, true, { second: true, asLoaded: true });
+  await expect(overview.getByRole('checkbox')).toHaveCount(0);
+  expect(await actionsSwitch(overview).getByRole('button').allTextContents()).toEqual(['Off', 'On']);
+  expect(await pointsSwitch(overview).getByRole('button').allTextContents())
+    .toEqual(['Off', 'Shading', 'Numbers', 'Both']);
+  for (const group of [actionsSwitch(overview), pointsSwitch(overview)]) {
+    await expect(group.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(group.locator('button:disabled')).toHaveCount(0);
+  }
+  await expect(overview.locator('svg.gsm-action-mark')).toHaveCount(0);
+  await expect(overview.locator('td.gsm-points')).toHaveCount(0);
+  await expect(overview.locator('span.gsm-points-number')).toHaveCount(0);
+  const legend = overview.getByRole('list', { name: 'KRI cell legend' });
+  await expect(legend.getByRole('listitem')).toHaveCount(0);
+  expect((await tooltipLast(overview)).kri0001).toBe('Adds 8 of 218 points'); // tooltip is independent of the switch
+
+  // The empty legend holds its height, so turning a switch on does not move the table.
+  const tableTop = () => overview.locator('table.group-overview').evaluate((el) => el.getBoundingClientRect().top);
+  const before = await tableTop();
+  await pick(actionsSwitch(overview), 'On');
+  await pick(pointsSwitch(overview), 'Both');
+  await expect(legend.getByRole('listitem')).toHaveCount(5);
+  expect(await tableTop()).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test('Both mode shows the tile and the number, with ramp and sample in the legend (#19)', async ({ page }) => {
+  const { overview, errors } = await renderOverview(page, true, { second: true });
+  await pick(pointsSwitch(overview), 'Both');
+  await expectBoth(overview);
+  const item = overview.getByRole('list', { name: 'KRI cell legend' }).getByRole('listitem').last();
+  await expect(item).toContainText('Points added to Adjusted Risk Score');
+  await expect(item).toContainText('32+');
+  expect(await item.evaluate((el) => {
+    const ramp = el.querySelector('.gsm-points-ramp');
+    const sample = el.querySelector('.gsm-points-number-sample');
+    return Boolean(ramp && sample && sample.textContent === '8' &&
+      (ramp.compareDocumentPosition(sample) & Node.DOCUMENT_POSITION_FOLLOWING));
+  })).toBe(true);
+  // The number stays inside its cell and clear of the action mark.
+  const boxes = await overview.locator('td.group-overview--metric').evaluateAll((cells) =>
+    cells.filter((cell) => cell.__data__.GroupID === '1001' && cell.querySelector(':scope > .gsm-points-number'))
+      .map((cell) => {
+        const rect = (node) => node && node.getBoundingClientRect().toJSON();
+        return { td: rect(cell), number: rect(cell.querySelector(':scope > .gsm-points-number')),
+          mark: rect(cell.querySelector('svg.gsm-action-mark')) };
+      }));
+  expect(boxes).toHaveLength(8);
+  boxes.forEach(({ td, number, mark }) => {
+    expect(number.left).toBeGreaterThanOrEqual(td.left);
+    expect(number.right).toBeLessThanOrEqual(td.right);
+    expect(number.bottom).toBeLessThanOrEqual(td.bottom);
+    if (mark) expect(number.top).toBeGreaterThanOrEqual(mark.bottom - 1);
+  });
+  await page.evaluate(() => window.redraw());
+  await expect.poll(() => numbersOf(overview).then((n) => n.kri0001)).toBe('8');
+  await expectBoth(overview);
+  expect(errors).toEqual([]);
+});
+
+test('Both mode survives a column sort (#19)', async ({ page }) => {
+  const { overview } = await renderOverview(page, true, { second: true });
+  await pick(pointsSwitch(overview), 'Both');
+  await sortAndSettle(page, overview, 'KRI0004');
+  await expectBoth(overview);
+});
+
+test('Both mode survives a subset change (#19)', async ({ page }) => {
+  const { overview } = await renderOverview(page, true, { second: true });
+  await pick(pointsSwitch(overview), 'Both');
+  await overview.locator('.group-overview--action-controls select').selectOption('red/amber');
+  await expect(overview.locator('tbody tr')).toHaveCount(1);
+  await expectBoth(overview);
+});
+
+test('Off clears marks and points and stays off through a sort (#19)', async ({ page }) => {
+  const { overview, errors } = await renderOverview(page, true, { second: true });
+  await pick(pointsSwitch(overview), 'Both');
+  await pick(pointsSwitch(overview), 'Off');
+  await pick(actionsSwitch(overview), 'Off');
+  await sortAndSettle(page, overview, 'KRI0004');
+  await expect(overview.locator('svg.gsm-action-mark')).toHaveCount(0);
+  await expect(overview.locator('td.gsm-points')).toHaveCount(0);
+  await expect(overview.locator('span.gsm-points-number')).toHaveCount(0);
+  await expect(pointsSwitch(overview).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
+  await pick(pointsSwitch(overview), 'Numbers');
+  expect((await numbersOf(overview)).kri0001).toBe('8');
+  expect(errors).toEqual([]);
 });

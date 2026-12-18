@@ -362,15 +362,21 @@ test('90-day action marks show the state of the specific site KRI with the point
   const values = () => overview.locator('td.group-overview--comparisonRiskScore')
     .evaluateAll((cells) => Object.fromEntries(cells.map((cell) => [cell.__data__.GroupID, cell.textContent])));
   await expect(overview.getByRole('spinbutton', { name: 'Action window (days)' })).toHaveCount(0);
-  await expect(overview.getByRole('checkbox')).toHaveCount(2);
+  await expect(overview.getByRole('checkbox')).toHaveCount(0);
+  const actions = overview.getByRole('group', { name: 'Actions within 90 days' });
+  const points = overview.getByRole('group', { name: 'Points in Review Priority Score' });
+  // Both switches start off; this test reads marks and shading, so turn them on.
+  await expect(actions.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(points.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
+  await actions.getByRole('button', { name: 'On', exact: true }).click();
+  await points.getByRole('button', { name: 'Shading' }).click();
   await expect(overview.getByRole('button', { name: 'Download CSV' })).toHaveCount(0);
   const legend = overview.getByRole('list', { name: 'KRI cell legend' });
   await expect(legend).toBeVisible();
   expect((await legend.getByRole('listitem').allTextContents()).slice(0, 4))
     .toEqual(['Closed action', 'Open action', 'No action needed', 'Not addressed in 90 days']);
   await expect(legend.getByRole('listitem').last()).toContainText('Points added to Review Priority Score');
-  const highlightToggle = overview.getByRole('checkbox', { name: 'Show actions within 90 days' });
-  await expect(highlightToggle).toBeChecked();
+  const actionsOff = actions.getByRole('button', { name: 'Off' });
   expect(await values()).toEqual({ '1001': '50', '1002': '75' });
   // Recent actions keep their state's mark; flagged cells without one, such as
   // the day-91 No Action, are not addressed.
@@ -449,7 +455,7 @@ test('90-day action marks show the state of the specific site KRI with the point
   )).toBe(true);
   await expect(overview.locator('td.group-overview--metric')).toHaveCount(14);
   const detailText = await overview.locator('.group-overview--comparison-detail').innerText();
-  await highlightToggle.uncheck();
+  await actionsOff.click();
   await expect(overview.locator('svg.gsm-action-mark')).toHaveCount(0);
   expect(await overview.locator('td.group-overview--metric').evaluateAll((cells) =>
     cells.every((cell) => getComputedStyle(cell).boxShadow === 'none')
@@ -464,9 +470,9 @@ test('90-day action marks show the state of the specific site KRI with the point
   await expect(overview.locator('td.group-overview--comparisonRiskScore').first()).toHaveText('50');
   await page.evaluate(() => window.actionWindowRedraw());
   expect(await values()).toEqual({ '1001': '50', '1002': '75' });
-  await expect(highlightToggle).not.toBeChecked();
+  await expect(actionsOff).toHaveAttribute('aria-pressed', 'true');
   await expect(overview.locator('svg.gsm-action-mark')).toHaveCount(0);
-  await highlightToggle.check();
+  await actions.getByRole('button', { name: 'On', exact: true }).click();
   expect(await markedCells()).toEqual(expectedMarks);
   expect(await actionStyles()).toEqual(expectedActionStyles);
   await expect(overview.getByRole('columnheader', { name: 'Review Priority Score', exact: true })).toBeVisible();
@@ -475,7 +481,8 @@ test('90-day action marks show the state of the specific site KRI with the point
   expect(await flags()).toEqual(originalFlags);
   await overview.screenshot({ path: test.info().outputPath('action-window-desktop.png') });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(highlightToggle).toBeVisible();
+  await expect(actions).toBeVisible();
+  await expect(points).toBeVisible();
   expect(await overview.locator('.group-overview--action-controls').evaluate((controls) =>
     [...controls.children].every((control) => control.getBoundingClientRect().right <= controls.getBoundingClientRect().right + 1)
   )).toBe(true);

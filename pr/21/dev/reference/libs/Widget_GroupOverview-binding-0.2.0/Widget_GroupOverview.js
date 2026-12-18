@@ -8,6 +8,8 @@ HTMLWidgets.widget({
                 if (cleanupDetail) cleanupDetail();
                 el.querySelectorAll(':scope > .group-overview--scroll').forEach((frame) =>
                     frame.replaceWith(...frame.childNodes));
+                el.querySelectorAll(':scope > table.group-overview, :scope > .group-overview--subset').forEach((node) =>
+                    node.remove());
                 if (input.bDebug)
                     console.log(input);
 

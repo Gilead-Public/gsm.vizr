@@ -34,6 +34,8 @@
 
 - [`html_dependency_gsm_viz()`](https://gilead-public.github.io/gsm.vizr/reference/html_dependency_gsm_viz.md)
   : HTML dependency for the vendored gsm.viz bundle
+- [`html_dependency_kri_cell_marks()`](https://gilead-public.github.io/gsm.vizr/reference/html_dependency_kri_cell_marks.md)
+  : HTML dependency for the KRI cell marks script
 
 ## Legacy KRI widgets (relocated from gsm.kri)
 

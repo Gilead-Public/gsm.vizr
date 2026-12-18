@@ -11,6 +11,7 @@
 const addGroupSubset = function (el, instance, dfResults, initialSubset) {
     // add container in which to place dropdown
     const groupSubsetContainer = document.createElement('div');
+    groupSubsetContainer.className = 'group-overview--subset';
     el.insertBefore(groupSubsetContainer, el.firstChild);
 
     // add dropdown label

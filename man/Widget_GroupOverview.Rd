@@ -85,11 +85,11 @@ A legend shows these four labels.
 The original KRI hover details are retained; only the final action line
 shows the same latest state, date, and age as the dropdown. This recency indicator is
 independent of decision coverage and does not imply risk resolution.
-A "Show actions within 90 days" checkbox, on by default, toggles the
-marks. With \code{Weight} and \code{EffectiveWeight}, flagged cells are also shaded
-by the points they add to the second risk score, from light (1) to dark
-(32+). A "Show points in" checkbox (naming the score column) and a Shading/Numbers
-switch control this display, and the tooltip states "Adds N of M points".
+An "Actions within 90 days" Off/On switch shows the marks. With \code{Weight}
+and \code{EffectiveWeight}, flagged cells can also show the points they add to
+the second risk score: a "Points in" switch (naming the score column) offers
+Off, Shading (light for 1 to dark for 32+), Numbers, or Both. Both switches
+start Off. The tooltip states "Adds N of M points" either way.
 All matrix cells remain visible. The expanded breakdown includes KRIs
 flagged or actioned in any snapshot within the inclusive 90-day history,
 including findings that are now green and historical-only results.

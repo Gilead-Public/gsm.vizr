@@ -3,11 +3,9 @@ HTMLWidgets.widget({
     type: 'output',
     factory: function(el, width, height) {
         let cleanupDetail = null;
-        let countObserver = null;
         return {
             renderValue: function(input) {
                 if (cleanupDetail) cleanupDetail();
-                if (countObserver) countObserver.disconnect();
                 el.querySelectorAll(':scope > .group-overview--scroll').forEach((frame) =>
                     frame.replaceWith(...frame.childNodes));
                 if (input.bDebug)
@@ -60,17 +58,6 @@ HTMLWidgets.widget({
 
                 // Explain the comparison risk score when detail is supplied.
                 cleanupDetail = addComparisonRiskDetail(el, input);
-
-                // CSS cannot match on text, so zero flag counts get a class that
-                // lets the stylesheet drop their pill. gsm.viz rebuilds the cells
-                // on sort and subset changes, hence the observer.
-                const tagZeroCounts = () => el.querySelectorAll(
-                    'td.group-overview--nRedFlags, td.group-overview--nAmberFlags'
-                ).forEach((cell) => cell.classList.toggle(
-                    'gsm-count-zero', cell.textContent.trim() === '0'));
-                tagZeroCounts();
-                countObserver = new MutationObserver(tagZeroCounts);
-                countObserver.observe(el, { childList: true, subtree: true, characterData: true });
             },
             resize: function(width, height) {
             }

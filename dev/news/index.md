@@ -2,6 +2,11 @@
 
 ## gsm.vizr (development version)
 
+- The group overview’s action and points controls are now switches that
+  start Off, and the points switch gains a Both option showing the
+  shading and the number together
+  ([\#19](https://github.com/Gilead-Public/gsm.vizr/issues/19)).
+
 ## gsm.vizr 0.1.0
 
 Initial release: an htmlwidgets interface to the gsm.viz JavaScript

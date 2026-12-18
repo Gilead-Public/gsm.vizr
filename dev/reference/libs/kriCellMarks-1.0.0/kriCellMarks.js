@@ -5,6 +5,8 @@
  */
 const gsmKriCellMarks = (function () {
     const INK = '#2f4a73';
+    // Darker than INK so the number reads on the darkest tile (about 6.5:1).
+    const NUMBER_INK = '#1b2d4a';
     const SHADE_LOW = [0xf2, 0xf4, 0xf6];
     const SHADE_HIGH = [0xa8, 0xb3, 0xc2];
     const DEFAULT_LABEL = 'Adjusted Risk Score';
@@ -33,10 +35,14 @@ td.gsm-points::before { content: ""; position: absolute; inset: 2px; border-radi
 td.gsm-points > svg:not(.gsm-action-mark) { position: relative;
   /* White halo keeps the amber icon as readable on the darkest tile as on white. */
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 .5px #fff); }
-.gsm-points-number { position: absolute; right: 2px; bottom: 1px; font-size: 9px; line-height: 1; color: ${INK}; }
+.gsm-points-number { position: absolute; right: 2px; bottom: 1px; font-size: 9px; line-height: 1; color: ${NUMBER_INK}; font-weight: 600; }
+.gsm-points-number-sample { color: ${NUMBER_INK}; font-weight: 600; }
 .group-overview--action-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; margin: 2px 0; }
 .group-overview--action-controls label { max-width: 100%; min-width: 0; }
-.group-overview--action-legend { display: flex; flex: 0 0 100%; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; }
+.group-overview--action-legend { display: flex; flex: 0 0 100%; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0;
+  /* one legend line even when empty, so turning a switch on does not move the table */
+  min-height: 1.5em; }
+.gsm-switch-field { display: inline-flex; align-items: center; gap: 6px; }
 .group-overview--action-legend [role="listitem"] { display: inline-flex; align-items: center; gap: 4px; }
 .group-overview--action-legend svg { width: 12px; height: 12px; }
 .gsm-points-ramp { display: inline-block; width: 48px; height: 10px; border-radius: 3px;
@@ -140,11 +146,11 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative;
 
         drawPoints(cell, effectiveWeight, mode) {
             injectCss();
-            const step = mode === 'shade' ? pointsStep(effectiveWeight) : null;
+            const step = mode === 'shade' || mode === 'both' ? pointsStep(effectiveWeight) : null;
             cell.classList.toggle('gsm-points', step !== null);
             if (step === null) cell.style.removeProperty('--gsm-points-color');
             else cell.style.setProperty('--gsm-points-color', shadeColor(step));
-            const text = mode === 'numbers' && pointsStep(effectiveWeight) !== null
+            const text = (mode === 'numbers' || mode === 'both') && pointsStep(effectiveWeight) !== null
                 ? formatPoints(effectiveWeight) : '';
             const number = cell.querySelector(':scope > .gsm-points-number');
             if (!text) {
@@ -163,7 +169,9 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative;
         controls({ hasActions, hasPoints, label, onChange }) {
             injectCss();
             const name = scoreLabel(label);
-            const state = { actions: true, points: true, mode: 'shade' };
+            // Both start off so the table opens with flag icons only. Off on the
+            // points switch keeps the last mode, which callers ignore while points is false.
+            const state = { actions: false, points: false, mode: 'shade' };
             const element = document.createElement('div');
             element.className = 'group-overview--action-controls';
             const legend = document.createElement('div');
@@ -171,42 +179,44 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative;
             legend.setAttribute('role', 'list');
             legend.setAttribute('aria-label', 'KRI cell legend');
 
-            const changed = () => {
-                render();
-                if (onChange) onChange();
-            };
-            const checkbox = (text, key) => {
-                const wrapper = document.createElement('label');
-                const input = document.createElement('input');
-                input.type = 'checkbox';
-                input.checked = state[key];
-                input.addEventListener('change', () => {
-                    state[key] = input.checked;
-                    changed();
-                });
-                wrapper.append(input, document.createTextNode(` ${text}`));
-                element.appendChild(wrapper);
-            };
-            const buttons = [];
-            if (hasActions) checkbox('Show actions within 90 days', 'actions');
-            if (hasPoints) {
-                checkbox(`Show points in ${name}`, 'points');
+            const switches = [];
+            const segmented = (text, options, isPressed, onPick) => {
+                const field = document.createElement('span');
+                field.className = 'gsm-switch-field';
+                const caption = document.createElement('span');
+                caption.className = 'gsm-switch-label';
+                caption.textContent = text;
                 const group = document.createElement('div');
                 group.className = 'gsm-points-switch';
                 group.setAttribute('role', 'group');
-                group.setAttribute('aria-label', 'Show points as');
-                [['shade', 'Shading'], ['numbers', 'Numbers']].forEach(([mode, text]) => {
+                group.setAttribute('aria-label', text);
+                options.forEach(([value, buttonText]) => {
                     const button = document.createElement('button');
                     button.type = 'button';
-                    button.textContent = text;
+                    button.textContent = buttonText;
                     button.addEventListener('click', () => {
-                        state.mode = mode;
-                        changed();
+                        onPick(value);
+                        render();
+                        if (onChange) onChange();
                     });
-                    buttons.push([mode, button]);
+                    switches.push([button, () => isPressed(value)]);
                     group.appendChild(button);
                 });
-                element.appendChild(group);
+                field.append(caption, group);
+                element.appendChild(field);
+            };
+            if (hasActions) {
+                segmented('Actions within 90 days', [[false, 'Off'], [true, 'On']],
+                    (on) => state.actions === on, (on) => { state.actions = on; });
+            }
+            if (hasPoints) {
+                segmented(`Points in ${name}`,
+                    [['off', 'Off'], ['shade', 'Shading'], ['numbers', 'Numbers'], ['both', 'Both']],
+                    (mode) => mode === 'off' ? !state.points : state.points && state.mode === mode,
+                    (mode) => {
+                        state.points = mode !== 'off';
+                        if (state.points) state.mode = mode;
+                    });
             }
             element.appendChild(legend);
 
@@ -217,24 +227,25 @@ td.gsm-points > svg:not(.gsm-action-mark) { position: relative;
                 return entry;
             };
             const render = () => {
-                buttons.forEach(([mode, button]) => {
-                    button.setAttribute('aria-pressed', String(state.mode === mode));
-                    button.disabled = !state.points;
-                });
+                switches.forEach(([button, isPressed]) =>
+                    button.setAttribute('aria-pressed', String(isPressed())));
                 const items = hasActions && state.actions
                     ? MARK_LABELS.map(([mark, text]) => item(markSvg(mark), text)) : [];
                 if (hasPoints && state.points) {
-                    const sample = document.createElement('span');
-                    if (state.mode === 'shade') {
+                    const parts = [];
+                    if (state.mode !== 'numbers') {
                         const ramp = document.createElement('span');
                         ramp.className = 'gsm-points-ramp';
                         ramp.setAttribute('aria-hidden', 'true');
-                        sample.append('1 ', ramp, ' 32+');
-                    } else {
+                        parts.push('1 ', ramp, ' 32+');
+                    }
+                    if (state.mode !== 'shade') {
+                        const sample = document.createElement('span');
                         sample.className = 'gsm-points-number-sample';
                         sample.textContent = '8';
+                        parts.push(parts.length ? ' ' : '', sample);
                     }
-                    items.push(item(`Points added to ${name} `, sample));
+                    items.push(item(`Points added to ${name} `, ...parts));
                 }
                 legend.replaceChildren(...items);
             };

@@ -237,6 +237,7 @@ Widget_GroupOverview <- function(
     )
     flagged <- history %>%
       dplyr::filter(
+        !.data$MetricID %in% c(strSiteRiskMetric, strComparisonRiskMetric),
         !is.na(.data$Flag), is.finite(.data$Flag), .data$Flag != 0,
         .data$SnapshotDate <= assessment, .data$SnapshotDate >= assessment - 90,
         .data$SnapshotDate <= max(dfResults$SnapshotDate, na.rm = TRUE)

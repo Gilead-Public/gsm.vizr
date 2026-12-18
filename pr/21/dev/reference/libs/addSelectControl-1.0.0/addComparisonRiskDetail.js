@@ -98,9 +98,9 @@ const addComparisonRiskDetail = function (el, input) {
             return kriOrder.compare(String(left.MetricID), String(right.MetricID));
         });
     const countedLabel = (row) => {
-        const weight = isMissing(row.Weight) ? NaN : Number(row.Weight);
-        const effective = Number(row.EffectiveWeight);
-        return !Number.isFinite(weight) ? 'Not weighted' :
+        const weight = gsmKriCellMarks.toNumber(row.Weight);
+        const effective = gsmKriCellMarks.toNumber(row.EffectiveWeight);
+        return weight === null ? 'Not weighted' : effective === null ? 'Unknown' :
             effective <= 0 ? 'No' : effective < weight ? 'Partly' : 'Yes';
     };
     const displayedState = (row) => dateWindowMode &&

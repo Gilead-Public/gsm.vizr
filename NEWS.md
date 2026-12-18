@@ -1,3 +1,25 @@
+# gsm.vizr 0.2.0
+
+This minor release extends `Widget_GroupOverview()` to support action review
+and the Adjusted Risk Score.
+
+* Added optional comparison-risk-score support to `Widget_GroupOverview()` via
+  `strComparisonRiskMetric`, `strComparisonRiskLabel`, and
+  `dfComparisonRiskDetail`. Displays adjacent scores with per-KRI action and
+  contribution drilldowns (#10).
+* Added latest-action tooltips and a toggle for 90-day action status on the
+  group overview (#10).
+* The group overview marks each KRI cell's action status with a small navy
+  symbol instead of a colored box, and adds a 'Not addressed in 90 days'
+  mark (#17).
+* The group overview shades each flagged KRI cell by the points it adds to the
+  Adjusted Risk Score, with a switch to show the number instead (#17).
+* New `html_dependency_kri_cell_marks()` exposes the KRI cell-mark runtime to
+  other packages' widgets (#17).
+* The group overview's action and points controls are now switches that start
+  Off, and the points switch gains a Both option showing the shading and the
+  number together (#19).
+
 # gsm.vizr 0.1.0
 
 Initial release: an htmlwidgets interface to the gsm.viz JavaScript library,

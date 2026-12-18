@@ -1,6 +1,6 @@
 Package: gsm.vizr
 Title: R Wrappers for the gsm.viz Generic and KRI Chart Renderers
-Version: 0.1.0
+Version: 0.2.0
 Authors@R: c(
     person("Michal", "Kaminski", , "michkam89@gmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0003-0850-9939")),
@@ -23,7 +23,8 @@ Suggests:
     rmarkdown,
     shiny,
     testthat (>= 3.0.0),
-    withr
+    withr,
+    yaml
 Config/testthat/edition: 3
 Depends: 
     R (>= 4.1)

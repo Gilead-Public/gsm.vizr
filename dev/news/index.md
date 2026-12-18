@@ -1,7 +1,31 @@
 # Changelog
 
-## gsm.vizr (development version)
+## gsm.vizr 0.2.0
 
+This minor release extends
+[`Widget_GroupOverview()`](https://gilead-public.github.io/gsm.vizr/dev/reference/Widget_GroupOverview.md)
+to support action review and the Adjusted Risk Score.
+
+- Added optional comparison-risk-score support to
+  [`Widget_GroupOverview()`](https://gilead-public.github.io/gsm.vizr/dev/reference/Widget_GroupOverview.md)
+  via `strComparisonRiskMetric`, `strComparisonRiskLabel`, and
+  `dfComparisonRiskDetail`. Displays adjacent scores with per-KRI action
+  and contribution drilldowns
+  ([\#10](https://github.com/Gilead-Public/gsm.vizr/issues/10)).
+- Added latest-action tooltips and a toggle for 90-day action status on
+  the group overview
+  ([\#10](https://github.com/Gilead-Public/gsm.vizr/issues/10)).
+- The group overview marks each KRI cell’s action status with a small
+  navy symbol instead of a colored box, and adds a ‘Not addressed in 90
+  days’ mark
+  ([\#17](https://github.com/Gilead-Public/gsm.vizr/issues/17)).
+- The group overview shades each flagged KRI cell by the points it adds
+  to the Adjusted Risk Score, with a switch to show the number instead
+  ([\#17](https://github.com/Gilead-Public/gsm.vizr/issues/17)).
+- New
+  [`html_dependency_kri_cell_marks()`](https://gilead-public.github.io/gsm.vizr/dev/reference/html_dependency_kri_cell_marks.md)
+  exposes the KRI cell-mark runtime to other packages’ widgets
+  ([\#17](https://github.com/Gilead-Public/gsm.vizr/issues/17)).
 - The group overview’s action and points controls are now switches that
   start Off, and the points switch gains a Both option showing the
   shading and the number together
@@ -31,21 +55,6 @@ gsm.viz 2.4.1 bundle.
   `Widget_GroupOverview`, their Shiny bindings,
   [`MakeChartConfig()`](https://gilead-public.github.io/gsm.vizr/dev/reference/MakeChartConfig.md),
   and the shared widget-control JS/CSS.
-- Added optional comparison-risk-score support to
-  [`Widget_GroupOverview()`](https://gilead-public.github.io/gsm.vizr/dev/reference/Widget_GroupOverview.md).
-  Displays adjacent scores with per-KRI action and contribution
-  drilldowns
-  ([\#63](https://github.com/Gilead-Public/gsm.vizr/issues/63)).
-- Added latest-action tooltips and a toggle for 90-day action status on
-  the group overview
-  ([\#63](https://github.com/Gilead-Public/gsm.vizr/issues/63)).
-- The group overview marks each KRI cell’s action status with a small
-  navy symbol instead of a coloured box, and adds a ‘Not addressed in 90
-  days’ mark
-  ([\#17](https://github.com/Gilead-Public/gsm.vizr/issues/17)).
-- The group overview shades each flagged KRI cell by the points it adds
-  to the Adjusted Risk Score, with a switch to show the number instead
-  ([\#17](https://github.com/Gilead-Public/gsm.vizr/issues/17)).
 - Takes gsm.core (\>= 1.3.1) in Imports, alongside dplyr, fontawesome,
   lifecycle, magrittr, purrr, rlang, and tidyr.
 

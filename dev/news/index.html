@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">gsm.vizr</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.1.0.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,8 +39,14 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="gsmvizr-development-version">gsm.vizr (development version)<a class="anchor" aria-label="anchor" href="#gsmvizr-development-version"></a></h2>
-<ul><li>The group overview’s action and points controls are now switches that start Off, and the points switch gains a Both option showing the shading and the number together (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/19" class="external-link">#19</a>).</li>
+<h2 class="pkg-version" data-toc-text="0.2.0" id="gsmvizr-020">gsm.vizr 0.2.0<a class="anchor" aria-label="anchor" href="#gsmvizr-020"></a></h2>
+<p>This minor release extends <code><a href="../reference/Widget_GroupOverview.html">Widget_GroupOverview()</a></code> to support action review and the Adjusted Risk Score.</p>
+<ul><li>Added optional comparison-risk-score support to <code><a href="../reference/Widget_GroupOverview.html">Widget_GroupOverview()</a></code> via <code>strComparisonRiskMetric</code>, <code>strComparisonRiskLabel</code>, and <code>dfComparisonRiskDetail</code>. Displays adjacent scores with per-KRI action and contribution drilldowns (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/10" class="external-link">#10</a>).</li>
+<li>Added latest-action tooltips and a toggle for 90-day action status on the group overview (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/10" class="external-link">#10</a>).</li>
+<li>The group overview marks each KRI cell’s action status with a small navy symbol instead of a colored box, and adds a ‘Not addressed in 90 days’ mark (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/17" class="external-link">#17</a>).</li>
+<li>The group overview shades each flagged KRI cell by the points it adds to the Adjusted Risk Score, with a switch to show the number instead (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/17" class="external-link">#17</a>).</li>
+<li>New <code><a href="../reference/html_dependency_kri_cell_marks.html">html_dependency_kri_cell_marks()</a></code> exposes the KRI cell-mark runtime to other packages’ widgets (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/17" class="external-link">#17</a>).</li>
+<li>The group overview’s action and points controls are now switches that start Off, and the points switch gains a Both option showing the shading and the number together (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/19" class="external-link">#19</a>).</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="gsmvizr-010">gsm.vizr 0.1.0<a class="anchor" aria-label="anchor" href="#gsmvizr-010"></a></h2>
@@ -58,10 +64,6 @@
 <li>
 <code><a href="../reference/html_dependency_gsm_viz.html">html_dependency_gsm_viz()</a></code> for other packages’ custom widgets.</li>
 <li>Relocated the legacy KRI widget wrappers from gsm.kri (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/4" class="external-link">#4</a>): <code>Widget_BarChart</code>, <code>Widget_ScatterPlot</code>, <code>Widget_TimeSeries</code>, <code>Widget_GroupOverview</code>, their Shiny bindings, <code><a href="../reference/MakeChartConfig.html">MakeChartConfig()</a></code>, and the shared widget-control JS/CSS.</li>
-<li>Added optional comparison-risk-score support to <code><a href="../reference/Widget_GroupOverview.html">Widget_GroupOverview()</a></code>. Displays adjacent scores with per-KRI action and contribution drilldowns (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/63" class="external-link">#63</a>).</li>
-<li>Added latest-action tooltips and a toggle for 90-day action status on the group overview (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/63" class="external-link">#63</a>).</li>
-<li>The group overview marks each KRI cell’s action status with a small navy symbol instead of a coloured box, and adds a ‘Not addressed in 90 days’ mark (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/17" class="external-link">#17</a>).</li>
-<li>The group overview shades each flagged KRI cell by the points it adds to the Adjusted Risk Score, with a switch to show the number instead (<a href="https://github.com/Gilead-Public/gsm.vizr/issues/17" class="external-link">#17</a>).</li>
 <li>Takes gsm.core (&gt;= 1.3.1) in Imports, alongside dplyr, fontawesome, lifecycle, magrittr, purrr, rlang, and tidyr.</li>
 </ul><div class="section level3">
 <h3 id="things-to-know-0-1-0">Things to know<a class="anchor" aria-label="anchor" href="#things-to-know-0-1-0"></a></h3>

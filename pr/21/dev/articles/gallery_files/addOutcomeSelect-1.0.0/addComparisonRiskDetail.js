@@ -141,7 +141,11 @@ const addComparisonRiskDetail = function (el, input) {
             if (header) cell.style.cssText = 'font-weight: bold; border-bottom: 1px solid #ccc;';
             parent.appendChild(cell);
         };
-        headers.forEach((label) => addCell(grid, label, true));
+        const headerRow = document.createElement('div');
+        headerRow.setAttribute('role', 'row');
+        headerRow.style.display = 'contents';
+        headers.forEach((label) => addCell(headerRow, label, true));
+        grid.appendChild(headerRow);
 
         rows.forEach((row) => {
             const counted = countedLabel(row);
